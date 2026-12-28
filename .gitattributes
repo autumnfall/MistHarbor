@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.wav binary
+*.bin binary
+# Keep row terminators for byte-exact simulation comparisons.
+docs/trials/*.csv -text whitespace=cr-at-eol

@@ -1,0 +1,21 @@
+BasicInfo:
+  Title: "MistHarb"
+  CompanyCode: "00"
+  ProductCode: "CTR-P-MHBG"
+  ContentType: Application
+  Logo: Homebrew
+TitleInfo:
+  UniqueId: 0xD6742
+  Category: Application
+Option:
+  UseOnSD: true
+  FreeProductCode: true
+  MediaFootPadding: false
+  EnableCrypt: false
+  EnableCompress: true
+SystemControlInfo:
+  SaveDataSize: 0KB
+  RemasterVersion: 33
+  StackSize: 0x40000
+RomFs:
+  RootPath: "licenses"

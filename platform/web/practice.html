@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061420">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/png" href="data:image/png;base64,__ICON__">
+<title>雾港猎团 · 黑潮试战 __RELEASE__</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--gold:#ffdb91;--sub:#aac3cb;--mint:#83e0c7;--edge:#30526a;--ink:#fffaea;--pad:clamp(12px,2.3vh,26px)}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;
+ color:var(--ink);background:radial-gradient(ellipse at 48% 30%,#163c51 0%,#091e30 50%,#030d17 100%);
+ font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;
+ display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
+button{appearance:none;border-radius:6px;border:1px solid var(--edge);color:#e4f0f4;cursor:pointer;min-height:37px;
+ font:inherit;line-height:1.35;font-weight:600;background:#0e2a40;padding:6px 7px;touch-action:manipulation}
+button:is(:hover,:focus-visible){border-color:var(--gold);color:#fff4c9}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{color:var(--gold);border-color:#e4b764;background:#423628;box-shadow:inset 0 0 0 1px #fcce7220}
+button:active{transform:translateY(1px)}
+button:disabled{cursor:default;opacity:.54;transform:none}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+main{width:min(1030px,100%);height:100%;display:grid;grid-template-columns:350px minmax(0,1fr);align-items:center;gap:clamp(20px,3vw,44px);padding:var(--pad) clamp(12px,3vw,36px)}
+#setup{background:linear-gradient(165deg,#112e42 0%,#081d2e 44%,#0a2030);border:1px solid #42687b;
+ border-radius:15px;padding:20px;box-shadow:0 18px 40px #020b1545;max-height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#536d78 transparent}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:13px;margin-bottom:14px}
+header img{width:50px;height:50px;image-rendering:pixelated}
+h1{font-size:23px;letter-spacing:.08em;font-weight:750}
+header small{color:var(--gold);letter-spacing:.1em;font-size:12px}
+#close{margin-left:auto}
+h2{font-weight:600;font-size:13px;color:var(--sub);letter-spacing:.05em;margin:13px 0 7px}
+.group{display:flex;gap:6px}
+.group button{flex:1;white-space:nowrap}
+#roles button{display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:3px}
+.face{background-image:url(__FACES__);background-position:var(--pos) 50%;background-size:300% 100%;width:60px;aspect-ratio:1;display:block}
+#flow,#enemy,#ranks{margin-top:7px}
+#rule{float:right;color:var(--gold);font-size:12px;font-weight:500;letter-spacing:0}
+#items{color:var(--mint);font-size:12px;margin-top:6px;text-align:center}
+#hint{padding:10px 12px;border-left:3px solid var(--mint);background:#123344;border-radius:0 7px 7px 0;margin-top:13px;
+ color:#ebfbf9;font-size:13px;line-height:1.6}
+#summary{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 8px;gap:8px}
+#summary strong{font-size:17px;color:var(--gold)}
+#summary span,#init,#info{color:var(--sub);font-size:12px}
+#init{margin-top:6px;line-height:1.65}
+#info{padding-top:11px;border-top:1px solid var(--edge);margin-top:12px}
+#boards button{font-size:12px}
+#boards b{display:block;font-size:15px;margin-top:3px}
+#accept{width:100%;margin-top:12px;background:#f6ca72;color:#172231;border-color:#fff2c0;min-height:42px}
+#stage{min-width:0;height:100%;min-height:0;display:grid;grid-template-rows:1fr auto;gap:11px;align-self:stretch}
+#surface{min-width:0;min-height:0;display:grid;place-items:center;position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+canvas{display:block;image-rendering:pixelated;touch-action:none;outline:1px solid #668599;box-shadow:0 17px 40px #0007;
+ background:#071523;max-width:100%;max-height:100%}
+canvas:focus-visible{outline:2px solid #ffdf96}
+#toolbar{display:flex;justify-content:center;gap:7px;align-self:center}
+#toolbar button{font-size:13px;min-width:62px}
+#example{background:#16483f;border-color:#488476;color:#a3f2d4;min-width:110px!important}
+#example.ready{background:#f8ce7c;color:#142538;border-color:#ffe6a6}
+#message{position:absolute;top:50%;left:50%;z-index:2;background:#0d2338;border:1px solid var(--edge);border-radius:8px;
+ padding:14px;transform:translate(-50%,-50%);max-width:88%;width:max-content}
+.mobile{display:none}
+#status{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(100%)}
+@media(min-width:781px) and (max-height:790px){
+ #setup{padding:13px 16px}header{padding-bottom:9px;margin-bottom:9px}h2{margin:8px 0 5px}
+ #hint{padding:7px 10px;margin-top:10px}.face{width:44px}#roles button{padding:4px 0}
+ #info{margin-top:8px;padding-top:7px}#summary{margin:10px 0 6px}#init{margin-top:4px}
+}
+@media(max-width:780px){
+ main{display:block;padding:env(safe-area-inset-top,0) 0 max(5px,env(safe-area-inset-bottom,0))}
+ .mobile{display:block}
+ #stage{gap:7px}
+ #toolbar{gap:5px;padding:0 5px}
+ #toolbar button{min-width:0;flex:1;font-size:13px;min-height:40px;padding:4px 1px;max-width:110px}
+ #example{flex:1.65!important;min-width:92px!important}
+ #pick{color:var(--gold);border-color:#ab8954}
+ #setup{display:none;position:fixed;inset:0;z-index:5;border-radius:0;border:0;overscroll-behavior:contain;
+ padding:max(12px,env(safe-area-inset-top)) max(calc((100vw - 355px)/2),14px) max(14px,env(safe-area-inset-bottom))}
+ #setup.open{display:block}
+ .face{width:54px}h2{margin:10px 0 6px}#boards b{font-size:14px}
+ #setup button{min-height:40px}
+ header{padding-bottom:10px;margin-bottom:10px}
+ #info{margin-top:9px;padding-top:8px}
+}
+@media(max-height:500px) and (max-width:780px){
+ main{padding:2px 6px}
+ #stage{grid-template-columns:minmax(0,1fr) 90px;grid-template-rows:minmax(0,1fr)}
+ #toolbar{flex-direction:column}#toolbar button{padding:7px 2px}#example{min-width:0!important}
+}
+@media(max-width:350px){#setup{font-size:13px}.face{width:44px}#items{font-size:11px}#summary strong{font-size:15px}}
+</style>
+</head>
+<body>
+<main>
+<aside id="setup" aria-label="选择试战盘面">
+ <header><img src="data:image/png;base64,__ICON__" alt=""><div><small>雾港猎团　__RELEASE__</small><h1>黑潮试战</h1></div><button id="close" class="mobile">去试战</button></header>
+ <h2>船长与流派</h2>
+ <div class="group" id="roles" role="group" aria-label="船长"></div>
+ <div class="group" id="flow" role="group" aria-label="流派"></div>
+ <p id="items"></p>
+ <h2>挑战目标 <span id="rule"></span></h2>
+ <div class="group" id="act" role="group" aria-label="海域"></div>
+ <div class="group" id="enemy" role="group" aria-label="对手"></div>
+ <div class="group" id="ranks" role="group" aria-label="强敌战果或次序"></div>
+ <p id="hint"></p>
+ <div id="summary"><strong id="label"></strong><span id="stats"></span></div>
+ <div class="group" id="boards" role="group" aria-label="起始船体与盘面"></div>
+ <p id="init"></p>
+ <p id="info">切换后重开。首盘有 14 格示范，第二、三盘可试不同船体和装备。试战静音，进度只留在本页。</p>
+ <button id="accept" class="mobile">开始试战</button>
+</aside>
+<section id="stage" aria-label="游戏">
+ <div id="surface">
+  <canvas width="360" height="720" tabindex="0" aria-label="雾港猎团试战。拖动同色图块连线。方向键移动，回车确认，Esc 撤销，X 提示，Y 洗牌。"></canvas>
+  <div id="message" role="alert">正在读取试战盘面…</div>
+ </div>
+ <div id="toolbar" aria-label="试战操作">
+  <button class="mobile" id="pick">选战</button>
+  <button id="example">首笔示范</button>
+  <button id="reset" title="R 键重试同一盘">重试</button>
+  <button id="switch" title="D 键切换显示">双屏</button>
+ </div>
+ <div id="status" aria-live="polite"></div>
+</section>
+</main>
+<script>
+'use strict';
+const drills=__DRILLS__;
+const payload='__WASM__';
+// Feed the engine's original buttons, including fold-map moves and crab jumps.
+// The reference player leaves its cursor at cell 18 on resuming a battle.
+function traceCell(m,from,to){
+ let dx=to%6-from%6,dy=Math.floor(to/6)-Math.floor(from/6);
+ for(let n=0;n<Math.abs(dx);n++)m.key(dx>0?3:2);
+ for(let n=0;n<Math.abs(dy);n++)m.key(dy>0?1:0);
+ m.key(4);
+}
+const $=id=>document.getElementById(id);
+const decode=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+const mobile=matchMedia('(max-width:780px)');
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+const foeIds=[9,13,14],deckNames=['一','二','三'];
+const tactics={
+ 8:'第二击主动连三盾，先反弹 16 再格挡。第三击前清蟹，每只活蟹会追加 7 点伤害。',
+ 9:'第二击冲撞时连修理，每枚额外减伤 3，最多减 12。满血时也有效。',
+ 13:'第二、三击追拳时，换一种颜色起手就能减伤 8。看第一段，续连的颜色不算。',
+ 14:'每回合尝试召蟹。破蟹再续满一段，卸掉雾甲并减伤 8。只破蟹只能减伤 4。'
+};
+function fail(e){
+ $('message').textContent='盘面载入失败，请重新打开完整的离线试战页。';
+ $('message').hidden=false;console.error(e);
+}
+(async()=>{
+ const {instance}=await WebAssembly.instantiate(decode(payload),{});
+ const m=instance.exports;
+ m.__wasm_call_ctors();
+ const slot=new Uint8Array(m.memory.buffer,m.slot(),2048);
+ let branch=0,gate=true,foe=9,wins=5,rank=3,index=0,board=null;
+ let dual=location.hash==='#dual',pointer=null,image,lastFrame=0;
+ let fresh=true,step=-1,next=0;
+ const example=$('example');
+ const idleLabel=()=>fresh?'示范 '+board.opening.length+' 格':'重试后示范';
+ function stopDemo(){
+   step=-1;example.classList.remove('ready');
+   example.textContent=idleLabel();example.disabled=!fresh;
+ }
+ function settle(){
+   // No file picker, device audio or ongoing campaign in this page.
+   if(m.transfer())m.complete(2,0);
+   if(m.sound()&3)m.noSound();
+   if(m.dirty()){fresh=false;m.saved(1);stopDemo();}
+   example.disabled=!fresh || m.stage()!==2 || m.page()!==4;
+ }
+ function draw(){
+   m.frame(performance.now()>>>0);
+   ctx.putImageData(image,0,0);
+ }
+ function cancel(){
+   if(pointer!==null && canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
+   pointer=null;m.touch(3,0,0);stopDemo();
+ }
+ function resize(){
+   cancel();
+   const area=$('surface').getBoundingClientRect(),w=dual?400:360;
+   const pref=mobile.matches?Math.round(area.height*w/area.width):Math.min(720,Math.floor(area.height));
+   const h=m.resize(dual?0:Math.min(840,Math.max(592,pref)));
+   const scale=Math.min(area.width/w,area.height/h,2.35);
+   canvas.width=w;canvas.height=h;
+   canvas.style.width=Math.max(1,Math.floor(w*scale))+'px';
+   canvas.style.height=Math.max(1,Math.floor(h*scale))+'px';
+   const pixels=m.frame(performance.now()>>>0);
+   image=new ImageData(new Uint8ClampedArray(m.memory.buffer,pixels,w*h*4),w,h);
+   $('switch').textContent=dual?'竖屏':'双屏';
+   settle();draw();
+ }
+ function load(){
+   cancel();
+   m.boot(10663*board.seed);
+   slot.set(decode(board.data));
+   if(!m.load())throw Error('save');
+   m.key(4);
+   if(m.page()!==4 || m.stage()!==2)throw Error('battle');
+   fresh=true;stopDemo();settle();draw();
+   $('status').textContent=drills.branches[branch].name+'，'+$('label').textContent+'，第'+deckNames[index]+'盘';
+ }
+ function advance(){
+   const path=board.opening;
+   traceCell(m,step===0?18:path[step-1],path[step]);
+   step++;
+   const ready=step===path.length;
+   example.textContent=ready?'照此出手':('看完 '+step+'/'+path.length);
+   example.classList.toggle('ready',ready);
+   if(ready)$('status').textContent='首笔示范完成。可以照此出手，或重试同一盘。';
+   next=performance.now()+190;
+ }
+ example.onclick=()=>{
+   if(!fresh)return;
+   if(step<0){
+     load();step=0;advance();
+   }else if(step<board.opening.length){
+     while(step<board.opening.length)advance();
+   }else{
+     stopDemo();m.key(9);settle();
+   }
+   example.blur();draw();
+ };
+ function options(id,labels,selected,onSelect){
+   const box=$(id);
+   if(box.children.length!==labels.length){
+     box.replaceChildren();
+     for(let i=0;i<labels.length;i++)box.appendChild(document.createElement('button'));
+   }
+   [...box.children].forEach((button,i)=>{
+     button.innerHTML=labels[i];
+     button.setAttribute('aria-pressed',String(i===selected));
+     button.onclick=()=>{
+       if(i===selected)return;
+       onSelect(i);if(id!=='boards')index=0;
+       update();
+     };
+   });
+ }
+ function update(){
+   const ship=drills.branches[branch],target=gate?8:foe,order=gate?wins:rank;
+   const cases=drills.sets[[branch,target,order].join('-')];
+   board=cases[index];
+   const role=branch>>1;
+   options('roles',[0,1,2].map(i=>'<span aria-hidden="true" class="face" style="--pos:'+(i*50)+'%"></span>'+drills.branches[i*2].role),
+     role,i=>branch=2*i+branch%2);
+   options('flow',drills.branches.slice(role*2,role*2+2).map(r=>r.name),branch%2,i=>branch=2*role+i);
+   options('act',['二关 · 深渊巨钳','三关 · 强敌'],gate?0:1,i=>gate=!i);
+   $('enemy').hidden=gate;
+   $('rule').textContent=gate?'本海已胜强敌数':'本海第几场强敌';
+   options('enemy',foeIds.map(n=>drills.enemies[n]),foeIds.indexOf(foe),i=>foe=foeIds[i]);
+   options('ranks',gate?['2 胜','3 胜','4 胜','5 胜']:['第 1 场','第 2 场','第 3 场','第 4 场','第 5 场'],
+     gate?wins-2:rank-1,i=>{if(gate)wins=i+2;else rank=i+1;});
+   options('boards',cases.map((b,i)=>'盘面'+deckNames[i]+'<b>船体 '+b.hp+'</b>'),index,i=>index=i);
+   $('items').textContent=ship.items.join(' · ');
+   $('label').textContent=drills.enemies[target]+' · '+(gate?wins+' 胜':'第 '+rank+' 场');
+   $('hint').textContent=tactics[target]+(board.armor?' 破蟹后接盾或金币可绕过增援甲。':'');
+   $('stats').textContent='生命 '+board.life+(board.armor?'　增援甲 '+board.armor:'');
+   $('init').textContent='第 '+board.day+' 站　前三击 '+board.attacks.join(' / ')+'　不含蟹';
+   load();
+ }
+ $('reset').onclick=()=>{load();$('reset').blur();};
+ $('switch').onclick=()=>{dual=!dual;resize();$('switch').blur();};
+ function menu(open){
+   const show=mobile.matches && open;
+   $('setup').classList.toggle('open',show);
+   $('stage').inert=show;
+   if(show){$('setup').scrollTop=0;$('close').focus();}
+   else canvas.focus({preventScroll:true});
+ }
+ $('pick').onclick=()=>menu(true);
+ $('close').onclick=$('accept').onclick=()=>menu(false);
+ mobile.addEventListener('change',()=>menu(false));
+ function point(e){
+   const b=canvas.getBoundingClientRect();
+   return [Math.floor((e.clientX-b.left)*canvas.width/b.width)-(dual?40:0),
+           Math.floor((e.clientY-b.top)*canvas.height/b.height)-(dual?240:0)];
+ }
+ function touch(t,e){m.touch(t,...point(e));settle();draw();}
+ canvas.onpointerdown=e=>{
+   if(pointer!==null || e.button!==0)return;
+   e.preventDefault();
+   if(step>=0){if(step<board.opening.length)cancel();else stopDemo();}
+   canvas.focus({preventScroll:true});
+   pointer=e.pointerId;canvas.setPointerCapture(pointer);touch(0,e);
+ };
+ canvas.onpointermove=e=>{
+   if(pointer===null){
+     const h=m.hit(...point(e));canvas.style.cursor=h===2?'crosshair':h?'pointer':'default';
+   }else if(e.pointerId===pointer){
+     for(const ev of e.getCoalescedEvents?.()??[])m.touch(1,...point(ev));
+     touch(1,e);
+   }
+ };
+ canvas.onpointerup=e=>{
+   if(pointer!==e.pointerId)return;
+   pointer=null;touch(2,e);
+ };
+ canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===pointer){cancel();draw();}};
+ canvas.oncontextmenu=e=>e.preventDefault();
+ const keys={ArrowUp:0,ArrowDown:1,ArrowLeft:2,ArrowRight:3,Enter:4,Space:4,KeyA:4,
+             Escape:5,Backspace:5,KeyB:5,KeyX:6,KeyY:7,KeyP:8,KeyS:8,KeyF:9,KeyL:10};
+ window.addEventListener('keydown',e=>{
+   if(e.altKey || e.metaKey || e.ctrlKey || e.isComposing)return;
+   if($('stage').inert){if(e.code==='Escape')menu(false);return;}
+   if(e.target instanceof HTMLButtonElement && (e.code==='Enter' || e.code==='Space'))return;
+   if(e.code==='KeyD' || e.code==='KeyR'){
+     e.preventDefault();
+     if(!e.repeat)$(e.code==='KeyR'?'reset':'switch').click();
+     return;
+   }
+   if(!(e.code in keys))return;
+   e.preventDefault();canvas.focus({preventScroll:true});
+   const id=keys[e.code];
+   if(e.repeat && id>=4)return;
+   if(step>=0){
+     if(id===5){cancel();draw();return;}
+     if(id===4 || id===9){example.click();return;}
+     if(step<board.opening.length)cancel();else stopDemo();
+   }
+   m.key(id);settle();draw();
+ });
+ window.addEventListener('blur',()=>{if(pointer!==null)cancel();});
+ window.addEventListener('resize',resize);
+ function play(now){
+   if(!document.hidden && !$('stage').inert && now-lastFrame>=32){
+     if(step>=0 && step<board.opening.length && now>=next)advance();
+     draw();lastFrame=now;
+   }
+   requestAnimationFrame(play);
+ }
+ board=drills.sets['0-8-5'][0];resize();update();
+ $('message').hidden=true;
+ requestAnimationFrame(play);
+})().catch(fail);
+</script>
+__LICENSES__
+</body>
+</html>

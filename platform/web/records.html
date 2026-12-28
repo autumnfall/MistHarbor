@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>雾港猎团 · 航程复盘</title>
+<link rel="icon" href="data:image/png;base64,__ICON__">
+<style>
+:root{color-scheme:dark;--deep:#081729;--paper:#f3f6e9;--fog:#a6bdce;--sky:#8ad4e7;--gold:#ffd085;--red:#ffa68c;--green:#78e2c8;--line:#304d64;--panel:#102538;--ink:#102032}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 55% 0,#173853,transparent 80vh),var(--deep);color:var(--paper);font:15px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}button,select{font:inherit;color:var(--paper);border:1px solid #456982;border-radius:8px;padding:9px 15px;background:#17354c;cursor:pointer;min-height:44px;transition:background .15s}button:hover,select:hover{background:#244965}button:disabled{opacity:.45;cursor:default}button.main{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:800}button.main:hover{background:#ffe3b8}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--sky);outline-offset:3px}button.subtle{background:transparent;color:var(--fog);border-color:var(--line)}[hidden]{display:none!important}main{max-width:1112px;margin:auto;padding:18px 24px 36px}header,section,.card{border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}header{position:relative;isolation:isolate;overflow:hidden;padding:35px 32px;background:linear-gradient(90deg,#08192cf7 1%,#08192cdb 32%,#08192c5e 61%,#08192c0e 100%),url(data:image/webp;base64,__HARBOR__) 56% 56%/cover;box-shadow:0 16px 40px #05111c55;border-color:#44627a}header:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,#ffcb79,#ffcb7977 29%,transparent 84%)}header p{color:#d2e3eb;max-width:495px;text-wrap:pretty;text-shadow:0 1px 5px #031323}header .actions{margin-top:21px}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,48px);letter-spacing:.06em;line-height:1.3;margin:10px 0}h2{font-size:20px;letter-spacing:.045em}h3{font-size:16px}small,.small{font-size:13px;color:var(--fog)}p{color:#c1d5de}strong{font-weight:700}.brand,.actions,.bar,.tags{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.brand{color:var(--gold);font-weight:700;letter-spacing:.14em}.brand img{width:29px;height:29px;image-rendering:pixelated}.brand small{font-weight:400;letter-spacing:.025em;border-left:1px solid #647283;padding-left:12px;color:#dbe5e8}.bar{justify-content:space-between}.bar+.bar{margin-top:10px}section,.card{padding:22px}section, .cols{margin-top:16px}section .bar+p,.card .bar+p{margin-top:4px}#status{color:var(--fog);margin:14px 2px;min-height:1.5em;font-size:14px;overflow-wrap:anywhere}.error{color:var(--red)!important}.good{color:var(--green)}.gold{color:var(--gold)}.sky{color:var(--sky)}.bad{color:var(--red)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:16px}.steps article+article{border-left:1px solid var(--line);padding-left:22px}.steps h3{color:var(--sky);margin-bottom:6px}.steps b{color:var(--gold);font:600 14px/1 ui-monospace,monospace;margin-right:8px}.steps p{font-size:14px}code{font-family:inherit;color:var(--gold);overflow-wrap:anywhere}footer{font-size:13px;color:var(--fog);padding:22px 2px}details{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;color:var(--fog)}details p{margin-top:9px;font-size:14px}summary{color:var(--sky);cursor:pointer;line-height:2}#drop{display:none;position:fixed;inset:16px;z-index:5;background:#092436e8;border:3px dashed var(--gold);border-radius:20px;place-items:center;pointer-events:none;font-size:22px;text-align:center;padding:14px}body.over #drop{display:grid}label{font-size:13px;color:var(--fog);display:flex;align-items:center;gap:8px}select{font-size:14px;padding:5px 8px;color:var(--paper);min-width:76px;max-width:100%}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:17px 0 12px}.kpi{padding:13px 16px;border-radius:10px;background:#0b1d30;min-width:0}.kpi b{font-size:27px;display:block;line-height:1.25;margin:4px 0 6px}.kpi span{font-size:14px;color:var(--sky)}.kpi small{display:block;line-height:1.5}.tag{font-size:13px;border-radius:6px;padding:3px 9px;background:#1c394f;overflow-wrap:anywhere}.tag.good{background:#153f44}.tag.bad{background:#472c32}.tag.gold{background:#43382e}.tags{gap:6px;margin-top:10px}.statline{margin-top:16px}.track{height:8px;background:#233d51;overflow:hidden;border-radius:4px;margin:7px 0 4px;display:flex}.track i{display:block;background:var(--green);border-radius:4px}.track .danger{background:var(--red)}.empty{color:var(--fog);padding:24px 0;text-align:center}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:10px;line-height:1.45;font-size:14px}th,td{text-align:center;padding:11px 5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{font-weight:500;color:var(--fog);font-size:13px}th:first-child,td:first-child{text-align:left}td:first-child{color:var(--sky)}tr:last-child td{border-bottom:none}td small{display:block}td strong{white-space:nowrap}#matrix td{padding:11px 3px}#matrix th:first-child{width:18%}#matrix .good{background:#174045}#matrix .bad{background:#352b35}.split{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.7fr);gap:20px;margin-top:16px}#list{max-height:508px;overflow-y:auto;padding:3px;min-width:0}#list button{display:block;width:100%;text-align:left;padding:10px 12px;background:#0d2032;border:1px solid transparent;border-left:3px solid transparent;margin-bottom:7px}#list button:hover{background:#1c3951}#list button[aria-pressed=true]{background:#254257;border-color:#577c91;border-left:3px solid var(--gold)}#list .bar{gap:5px}#list small{display:block;color:#bbd0dc}#detail{min-width:0;border:1px solid var(--line);background:#0b1e30;border-radius:10px;padding:18px}#detail h3{font-size:19px}#detail h4{font-size:14px;margin:14px 0 6px;color:var(--sky)}.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}.facts span{font-size:13px;color:var(--fog);display:block}.facts b{font-size:17px}#detail p{margin-top:9px}#detail table{font-size:13px}#detail th{font-size:12px}#detail .kicker{color:var(--gold);font-size:13px;margin-top:0;overflow-wrap:anywhere}.note{margin-top:14px;color:var(--fog);font-size:13px}.warning{border-left:3px solid var(--gold);padding:7px 12px;color:var(--gold);margin-top:10px;background:#4d3e281f}.filters{margin-top:14px}.grow{flex:1}.screen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(min-width:801px){.kpis.hasBosses{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){main{padding:13px}header{padding:25px 22px;background-position:61% 54%}header p{max-width:420px}header:before{content:"";position:absolute;inset:0;background:#081b2e45;z-index:-1}.cols{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr;gap:15px}.steps article+article{padding:0;border:none}.split{grid-template-columns:minmax(0,1fr)}#list{max-height:235px}#list button{padding:8px 10px}.filters label{flex:1;justify-content:space-between;flex-wrap:wrap}.filters select{width:100%}section,.card{padding:18px}}
+@media(max-width:480px){body{font-size:14px}main{padding:10px}header{padding:22px 16px;background-position:73% 60%}header:before{background:#06182966}header .actions{gap:8px}section,.card{padding:14px}h2{font-size:18px}.kpi{padding:12px}.kpi b{font-size:23px}.kpi small{font-size:12px}.kpis{gap:8px}#detail{padding:12px}.facts{gap:9px}.facts span{font-size:12px}.facts b{font-size:15px}button{padding:8px 11px}#matrix td strong{font-size:14px}th,td{padding:9px 3px}#matrix th:first-child{width:auto}.filters{gap:7px}.brand{font-size:13px;gap:8px}.brand small{font-size:12px}.steps p{font-size:13px}footer{padding:14px 3px}.filters select{min-width:74px;padding:5px}#detail td{font-size:12px}}
+.relics td small{color:var(--fog);font-size:12px}.relics td:first-child{min-width:64px}.relics td:last-child{width:28%}.relics th{font-size:12px}#profile h3{margin-top:20px}
+.audit details{padding:0;margin:0;border:0}.audit summary{color:var(--sky);font-size:16px}.audit .bar{margin-top:14px}.audit label{flex-wrap:wrap}.filters label{min-width:104px}#supply{max-width:200px}
+@media(max-width:480px){.filters label{min-width:105px}#dangerPath th{font-size:12px}#dangerPath td{font-size:13px}}
+.honors td small{color:var(--fog);font-size:12px}.honors th,.honors td{padding-inline:5px}#ordersPanel .cols{margin-top:18px}
+#ordersPanel h3{margin:12px 0}#ordersPanel td small{display:block;color:var(--fog)}#orderStats{margin-top:16px}
+#ordersPanel #byBalance{max-width:100%}#ordersPanel td,#ordersPanel th{overflow-wrap:anywhere}
+@media(max-width:480px){.honors td,.honors th,#ordersPanel td,#ordersPanel th{font-size:12px;padding:8px 2px}.honors td:last-child{width:29%}.honors td:first-child{width:25%}}
+#lifetime .bar{margin-top:18px}#lifetimeTable{overflow:auto}#lifetimeTable tr.group td{border-top:1px solid #668c98}#lifetimeTable tr td:nth-child(1){color:var(--sky)}
+@media(max-width:480px){#lifetimeTable td,#lifetimeTable th{padding:7px 3px;font-size:12px;white-space:nowrap}#lifetimeTable table{min-width:0}#lifetime button{min-height:40px;padding:8px 12px;font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="data:image/png;base64,__ICON__" alt="">雾港猎团<small>本机战报 · __VERSION__</small></div>
+    <h1>航程复盘</h1>
+    <p>拖入战报或游戏存档，查看哪一海损伤最大，哪种补给最适合你的打法。</p>
+    <div class="actions"><button id="add" class="main">选择文件</button><button id="demo">查看示例</button><input id="files" type="file" accept=".csv,.sav,.prev,.bin" multiple hidden></div>
+  </header>
+  <div id="status" role="status" aria-live="polite">只在本机读取。不会上传、改写存档或保留文件，关闭页面即可清空。</div>
+  <div id="toolbar" class="bar" hidden>
+    <div class="tags" id="summary"></div>
+    <div class="actions"><button id="export" class="main">导出合并表</button><button id="reset" class="subtle">清空</button></div>
+  </div>
+  <section id="career" hidden>
+    <div class="bar"><h2>存档生涯</h2><small id="source"></small></div>
+    <div class="kpis" id="careerStats"></div><div id="badges" class="tags"></div>
+    <p id="careerNote" class="note"></p>
+    <div id="lifetime" hidden>
+      <div class="bar"><h3>船长战绩</h3><button id="exportCareer">导出生涯战绩</button></div>
+      <p id="coverage" class="note"></p>
+      <div id="lifetimeTable"></div><p id="lifetimeNote" class="note"></p>
+    </div>
+    <details id="harbor" hidden><summary>港口、试炼、遗物传承与委托称号</summary><div id="profile"></div></details>
+  </section>
+  <div id="results" hidden>
+    <section>
+      <div class="bar"><h2>逐局表现</h2><small id="range"></small></div>
+      <div class="actions filters">
+        <label>航程规则<select id="edition"><option value="">全部</option><option>0.5.9</option><option>0.5.8</option><option>0.5.7</option><option>0.5.6</option><option>0.5.5</option><option>旧档</option></select></label>
+        <label>海况<select id="tide"><option value="">全部</option><option>平潮</option><option>涨潮</option><option>黑潮</option></select></label>
+        <label>船长<select id="hero"><option value="">全部</option><option>炮手</option><option>铁卫</option><option>私掠者</option></select></label>
+        <label>试炼<select id="trial"><option value="">全部</option><option value="0">未开</option><option value="1">含双蟹</option><option value="2">含逆风</option><option value="4">含缺粮</option><option value="7">三项齐开</option></select></label>
+        <label>开局建设<select id="level"><option value="">全部</option><option value="0">零建设</option><option value="partial">1～15 级</option><option value="16">满建设</option></select></label>
+        <label>开局补给<select id="supply"><option value="">全部</option></select></label>
+        <label id="missionLabel" hidden>灯塔委托<select id="mission"><option value="">全部</option><option value="flag">升过旗</option><option value="plain">只接免费</option><option value="skip">未接取</option></select></label>
+        <label id="prizeLabel" hidden>预领首胜<select id="prize"><option value="">全部</option></select></label>
+        <button class="subtle" id="all">重置筛选</button>
+      </div>
+      <div class="kpis" id="stats"></div><div class="kpis" id="defense" hidden></div><p id="hint" class="small"></p>
+    </section>
+    <section id="decisions" class="audit" hidden>
+      <details id="ordersPanel"><summary>灯塔委托、首胜选择与金币支出</summary>
+        <div class="tags" id="orderStats"></div><p id="orderNote" class="note"></p>
+        <div class="cols">
+          <div><h3>委托完成情况</h3><div id="byTask"></div><p class="note">每海分别统计。升旗和免费接取都计入接取次数。</p></div>
+          <div><h3>预领遗物后的第一份奖励</h3><div id="byPrize"></div><p class="note">占比只统计实际选择过奖励的航程。0.5.8 的火药、盾板只在下一战生效，0.5.9 的在每场首领战生效。请结合样本量、海况和所带遗物比较。</p></div>
+        </div>
+        <div id="balanceRows">
+          <h3>花钱后损失的遗物加成</h3><div id="byBalance"></div>
+          <p class="note">每笔支付后，海险跌破 10 金、黄金舰队降低一档或更多，或新购物品暂未生效，各计 1 笔。每项每局最多显示 7+。同一笔可影响两件遗物。仅统计拥有相应遗物的航程，无法据此断定消费导致沉没。</p>
+        </div>
+      </details>
+    </section>
+    <div id="charts">
+      <div class="cols">
+        <div class="card"><div class="bar"><h2>通关分布</h2><small>通关 / 实战</small></div><div id="matrix"></div><p class="note">只计有明细的通关和沉没。放弃与在途会单独列出。</p></div>
+        <div class="card"><div class="bar"><h2>三海战损</h2><small>每次进入后的平均值</small></div><div id="bars"></div><p class="note">只统计完整记录。首领战损已包含在全海战损中，未到达的海域不计入平均值。</p></div>
+      </div>
+      <div class="cols">
+        <div class="card"><div class="bar"><h2>补给选择</h2><small>按实际携带分组</small></div><div id="supplies"></div><p class="note">每局实际获得的金币、法力、减伤或额外修理分别计算。预领遗物占用补给栏，收益记为一件，首胜改选战备。不同海况和船长的结果可能相差很大。</p></div>
+        <div class="card"><div class="bar"><h2>首领遭遇</h2><small>到达后沉没占比</small></div><div id="bosses"></div><p class="note">沉没率只计算实际挑战过该首领的通关或沉没航程。</p></div>
+      </div>
+      <section class="audit"><details id="routes"><summary>按强敌胜场比较途中与首领战损</summary>
+        <div class="bar"><label>查看海域 <select id="seaIndex"><option value="0">第一海 · 龟背礁</option><option value="1">第二海 · 巨钳海沟</option><option value="2">第三海 · 永夜之眼</option></select></label></div>
+        <p class="good" id="routeHealth"></p><div id="dangerPath"></div><p class="note" id="routeNote"></p>
+        <div id="nightRisk" hidden><h3>终王夜袭与留蓝</h3><div id="nightGroups"></div>
+          <p class="note">依航程版本、海况和留蓝要求分别统计。仅计到达涨潮或黑潮终王、有入场记录且胜负已定的航程。击退按次，沉没按局。沉没可能发生在其他回合。</p>
+        </div>
+      </details></section>
+    </div>
+    <section><div class="bar"><h2>单局明细</h2><small id="page"></small></div>
+      <div class="split"><div><div id="list"></div><div id="paging" class="bar" hidden><button id="prev">上一页</button><button id="next">下一页</button></div></div><article id="detail" aria-live="polite"></article></div>
+    </section>
+  </div>
+  <section>
+    <h2>从哪里找到战报</h2>
+    <div class="steps">
+      <article><h3><b>01</b>离线网页版</h3><p>在原来游玩的页面进入「存档管理 → 航程战报」，按 X 或点「导出表格」。旧版可用「导出存档」生成 <code>.sav</code>。</p></article>
+      <article><h3><b>02</b>3DS</h3><p>导出后从 SD 卡复制 <code>3ds/MistHarbor/voyages.csv</code>。也可以用同目录的 <code>voyage.sav</code> 副本。</p></article>
+      <article><h3><b>03</b>多次航行</h3><p>新版保留最近 16 局结算和当前航程，0.5.5 保留最近 8 局。可以多选文件，或分批追加，最后导出合并表留在本地。</p></article>
+    </div>
+    <details><summary>怎样解读旧档、战损和重复记录</summary>
+      <p>支持第 1 到第 12 版存档和 38、48、56、75 列战报。早期版本只能提供累计成绩与当时的一局快照，缺少的数值显示为「—」。勋章证明至少通关过一次，无法推算各海况的历史胜率。</p>
+      <p>第 10 版起，存档可查看每件专属遗物的首领印记。只计携带时击败的不同首领。战报表格不包含印记，早期航程也无法补记。0.5.7 起记录首领首回合行动前的船体和当时上限，较早的记录不参与满血率计算。</p>
+      <p>0.5.8 起记录三海委托、升旗、预领遗物的首胜选择与消费降档。第 11 版起存档还保留全港委托印记，CSV 只保留每趟新取得的印记。旧航程的空白不按零计。</p>
+      <p>0.5.9 起按船长和海况保留长期战绩。旧存档只统计仍有明细的结算，无法分组的旧局单列。生涯表按当前显示的一份存档导出，不能用作逐局战报导入。逐局筛选不影响生涯表。</p>
+      <p>平均连格用所有已出手格数除以出手回合数，包含连线中的蟹。预览、撤回和沙漏的免费修理均不计入。首领若在反击前被直伤击沉，不计入落锚或涌潮次数。原地续玩的旧航程仍按原规则归档。</p>
+      <p>累计通关占比的分母是存档中的全部已结算航次，可能包含主动放弃。逐局通关率按通关次数除以通关和沉没次数之和计算。战损按战斗实际扣除的船体累计，不扣回之后的治疗，不含非战斗事件和献祭。</p>
+      <p>航程规则、种子、船长和海况均相同时视为同一局。已有结局时忽略其在途快照，只有快照时取进度较深的一条。同一航次有矛盾结局会单独提示并从统计和合并表排除。不同玩家请分开读取。</p>
+      <p>生涯面板优先显示存档。多份存档取结算局数最多的一份，局数相同优先展示分项较多的存档。合并表保留所有无冲突航程，不受当前筛选影响。没有时间戳的记录按导入顺序展示。</p>
+    </details>
+  </section>
+  <footer>本页可断网使用。战报包含游戏种子和局内进度，分享前可以先在本机检查内容。</footer>
+  <div id="drop" aria-hidden="true">松开文件，添加到本次复盘</div>
+</main>
+<script>__SCRIPT__</script>
+</body>
+</html>
