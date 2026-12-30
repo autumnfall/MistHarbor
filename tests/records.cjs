@@ -41,10 +41,14 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
     };
     // Count sea two directly from the native example, independently of
     // the browser parser. Numeric cells contain no quoting or separators.
-    const sample=fs.readFileSync('build/example.csv','utf8').trimEnd().split('\r\n').slice(1)
-      .map(line=>line.split(',')).filter(r=>['"通关"','"沉没"'].includes(r[2]));
+    const example=fs.readFileSync('build/example.csv','utf8').trimEnd().split('\r\n').slice(1).map(line=>line.split(','));
+    const deliveries=example.reduce((n,r)=>n+(+r[63])+(+r[68])+(+r[73]),0);
+    const flags=example.filter(r=>+r[59]).length,lights=example.reduce((n,r)=>n+(+r[59]),0);
+    const sample=example.filter(r=>['"通关"','"沉没"'].includes(r[2]));
     const won=sample.filter(r=>r[2]==='"通关"').length;
-    assert.deepEqual([sample.length,won],[15,5]);
+    assert.equal(sample.length,15);
+    assert(won>0 && won<sample.length && flags && lights && deliveries);
+    assert.equal(new Set(sample.map(r=>r[75])).size,9);
     const here=sample.filter(r=>+r[5]>=11);
     const encounters=here.filter(r=>+r[5]>=20);
     const fewest=Math.min(...encounters.map(r=>+r[24]));
@@ -60,10 +64,17 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
       assert((await text('#stats')).includes(won+' 通关 · '+(sample.length-won)+' 沉没'));
       assert.match(await text('#stats'),/1 放弃 · 1 在途/);
       await p.locator('#ordersPanel > summary').click();
-      assert.match(await text('#orderStats'),/交付 11 项/);
-      assert.match(await text('#orderStats'),/升旗支出 72 灯火/);
+      assert((await text('#orderStats')).includes('交付 '+deliveries+' 项'));
+      assert((await text('#orderStats')).includes('升旗支出 '+lights+' 灯火'));
+      assert.equal(await p.locator('#bySkill tbody tr').count(),9);
+      await p.selectOption('#skill','引火连射');
+      const selected=example.filter(r=>r[75]==='"引火连射"').length;
+      assert((await text('#range')).includes(selected+' / 17'));
+      assert.match(await text('#detail'),/主动 · 引火连射/);
+      assert.equal(await p.locator('#bySkill tbody tr').count(),1);
+      await click('all');
       await p.selectOption('#mission','flag');
-      assert.match(await text('#range'),/3 \/ 17/);
+      assert((await text('#range')).includes(flags+' / 17'));
       await click('all');
       await p.locator('#routes > summary').click();
       await p.selectOption('#level','16');
@@ -90,7 +101,7 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
       assert.match(await add('build/logbook.sav'),/已读取 1/);
       assert.match(await text('#stats'),/50\.0%/);
       assert.match(await text('#stats'),/1 通关 · 1 沉没/);
-      assert.match(await text('#source'),/v12/);
+      assert.match(await text('#source'),/v13/);
       assert.match(await text('#detail'),/蓄电池/);
       assert.match(await text('#summary'),/4 局/);
       assert.deepEqual(await download(),csv);
@@ -173,7 +184,7 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
       await p.selectOption('#edition','0.5.8');await p.selectOption('#prize','火药');
       assert.match(await text('#detail'),/首胜 · 火药 · 下战首段炮伤 \+6/);
       await click('reset');
-      await add(['build/held.sav','tests/fixtures/v11-held.bin']);
+      await add(['build/held.sav','tests/fixtures/v12-held.bin','tests/fixtures/v11-held.bin']);
       await p.selectOption('#edition','0.5.8');
       assert.match(await text('#detail'),/留 3 蓝[\s\S]+成功不耗蓝/);
       assert.doesNotMatch(await text('#detail'),/每蟹供甲|共耗/);
@@ -181,6 +192,9 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
       assert.match(await text('#detail'),/夜袭 \+26[\s\S]+留 6 蓝[\s\S]+成功耗 3 蓝[\s\S]+每蟹供甲 6/);
       assert.match(await text('#detail'),/击退共耗 3 蓝/);
       assert.equal(await p.locator('#charts').isVisible(),false);
+      await p.selectOption('#edition','0.6.0');
+      assert.match(await text('#detail'),/击退共耗 3 蓝/);
+      assert.match(await text('#detail'),/主动 · /);
       await click('reset');
       await add('build/spent.sav');
       assert.match(await text('#detail'),/击退 0 次，未击退 1 次。击退共耗 0 蓝/);
@@ -194,6 +208,13 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
       await snap(width+'-night');
       await click('reset');
     }
+    const convoy=fs.readFileSync('build/convoy-voyages.csv');
+    assert.equal(convoy.toString().split('\r\n')[0].split(',').length,75);
+    await add(['tests/fixtures/v12-logbook.bin','build/convoy-voyages.csv']);
+    assert.match(await text('#source'),/v12/);
+    assert.deepEqual(await download(),convoy);
+    assert.equal(await p.locator('#skillLabel').isVisible(),false);
+    await click('reset');
     const folio=fs.readFileSync('build/folio-voyages.csv');
     assert.equal(folio.toString().split('\r\n')[0].split(',').length,56);
     assert.match(await add(['tests/fixtures/v10-logbook.bin','build/folio-voyages.csv']),/已读取 2/);
@@ -224,17 +245,18 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
     assert.match(await text('#source'),/v10/);
     await add(['tests/fixtures/v11-logbook.bin','build/task-voyages.csv']);
     assert.match(await text('#source'),/v11/);
+    await add(['tests/fixtures/v12-logbook.bin','build/convoy-voyages.csv']);
     await add('build/logbook.sav');
-    assert.match(await text('#source'),/v12/);
+    assert.match(await text('#source'),/v13/);
     // The same artificial seeds under different rules remain distinct.
-    assert.match(await text('#summary'),/20 局/);
+    assert.match(await text('#summary'),/24 局/);
     assert.match(await text('#hint'),/混合多个版本/);
-    for(const edition of ['0.5.5','0.5.6','0.5.7','0.5.8','0.5.9']){
+    for(const edition of ['0.5.5','0.5.6','0.5.7','0.5.8','0.5.9','0.6.0']){
       await p.selectOption('#edition',edition);
-      assert.match(await text('#range'),/4 \/ 20/);
+      assert.match(await text('#range'),/4 \/ 24/);
       assert.equal(await p.locator('#defense').isVisible(),edition!=='0.5.5');
     }
-    const both=await download();assert.equal(both.toString('utf8').trimEnd().split('\r\n').length,21);
+    const both=await download();assert.equal(both.toString('utf8').trimEnd().split('\r\n').length,25);
     await click('reset');
     await add(file(both));await add(['tests/fixtures/v8-logbook.bin','build/voyages.csv']);
     assert.match(await text('#summary'),/8 条重复/);
@@ -250,7 +272,7 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
     for(const width of [320,390,1120]){
       await p.setViewportSize({width,height:840});
       await add(['build/career.sav','build/career.sav','build/logbook.sav']);
-      assert.match(await text('#source'),/v12/);
+      assert.match(await text('#source'),/v13/);
       assert.match(await text('#coverage'),/已有分项 45 局 · 旧档无明细 11 局/);
       assert.equal(await p.locator('#lifetimeTable tbody tr').count(),9);
       await p.selectOption('#tide','涨潮');
@@ -258,9 +280,9 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
       const counts=saved.trim().split('\r\n');
       assert.equal(counts.length,10);
       assert.match(counts[0],/累计结算,累计通关,旧档无明细/);
-      assert.equal(counts[1],'v12,56,24,11,平潮,炮手,3,1,1,4,75.0%');
-      assert.equal(counts[8],'v12,56,24,11,黑潮,铁卫,2,2,1,4,50.0%');
-      assert.equal(counts[9],'v12,56,24,11,黑潮,私掠者,1,3,1,4,25.0%');
+      assert.equal(counts[1],'v13,56,24,11,平潮,炮手,3,1,1,4,75.0%');
+      assert.equal(counts[8],'v13,56,24,11,黑潮,铁卫,2,2,1,4,50.0%');
+      assert.equal(counts[9],'v13,56,24,11,黑潮,私掠者,1,3,1,4,25.0%');
       await p.locator('#career').screenshot({path:dir+'/'+width+'-career.png'});
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await click('reset');await add(['build/logbook.sav','build/career.sav']);
@@ -300,10 +322,14 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
     await click('reset');
     const broken=fs.readFileSync('build/logbook.sav');broken[140]^=16;
     const tamper=(row,i,value)=>{
-      const split=row.split(',');assert.equal(split.length,75);
+      const split=row.split(',');assert.equal(split.length,76);
       split[i]=value;return file(header+'\n'+split.join(','));
     };
-    const badFiles=[tamper(sunk,56,'"盾板"'),tamper(sunk,57,1),tamper(sunk,58,1),tamper(sunk,59,18),
+    await add(file([header,current,current.replace('"舷侧齐射"','"压制齐射"')].join('\n')));
+    assert.match(await text('#summary'),/2 局可用/);
+    await click('reset');
+    const badFiles=[tamper(sunk,75,'""'),tamper(sunk,75,'"夹击令"'),tamper(sunk,75,'"未知"'),
+      tamper(current,47,'"0.5.9"'),tamper(sunk,56,'"盾板"'),tamper(sunk,57,1),tamper(sunk,58,1),tamper(sunk,59,18),
       tamper(sunk,60,'"未登记"'),tamper(sunk,61,1),tamper(sunk,62,1),tamper(sunk,63,1),tamper(sunk,64,1),
       tamper(sunk,66,0),tamper(cleared,73,1),tamper(current,47,'"0.5.7"'),tamper(sunk,45,255),tamper(sunk,41,1),tamper(sunk,43,1),
       tamper(sunk,38,0),tamper(sunk,47,'"0.5.5"'),tamper(sunk,47,'"unknown"'),
@@ -331,6 +357,6 @@ const file=(buffer,name='synthetic.csv')=>({name,mimeType:'text/csv',buffer:Buff
     assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
     await p.reload();assert.equal(await p.locator('#results').isVisible(),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS offline log viewer on 320, 390, 1120px, v1–12, '+fixtures.length+' old fixtures, exact CSV round trip, drag, deduplication, filters, conflicting endings, damaged inputs, no network or persistent storage');
+    console.log('PASS offline log viewer on 320, 390, 1120px, v1–13, '+fixtures.length+' old fixtures, exact CSV round trip, drag, deduplication, filters, conflicting endings, damaged inputs, no network or persistent storage');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

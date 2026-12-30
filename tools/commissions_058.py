@@ -25,7 +25,7 @@ def scenario(job, a):
     path = a.raw / f'{style}-{column}-{first}.csv'
     if not a.read:
         env = {k: v for k, v in os.environ.items() if not k.startswith('MH_')}
-        env.update(MH_CAREER_TASKS=str(policy), MH_MANA_AUDIT='1')
+        env.update(MH_PRE_ARTS='1', MH_CAREER_TASKS=str(policy), MH_MANA_AUDIT='1')
         if not convoy:
             env['MH_PRE_CONVOY'] = '1'
         elif column >= 4:

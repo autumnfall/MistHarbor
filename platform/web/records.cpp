@@ -7,7 +7,7 @@ using namespace mh;
 uint8_t slot[SaveSize];
 char report[CsvCapacity];
 constexpr int MetaFields=12+Buildings+2+Sectors;
-uint32_t summary[MetaFields+TideCount*3*3];
+uint32_t summary[MetaFields+TideCount*3*3+4];
 }
 #define RECORD(name) extern "C" __attribute__((export_name(#name)))
 RECORD(input) uint8_t* input() {return slot;}
@@ -36,6 +36,8 @@ RECORD(readSave) int readSave(int n) {
         summary[cursor++]=cell.sunk;
         summary[cursor++]=cell.retired;
     }
+    summary[cursor++]=m.trained;
+    for(auto slot:m.forms)summary[cursor++]=slot;
     const int size=g.csv(report,CsvCapacity);
     return g.entries() && !size?-1:size;
 }

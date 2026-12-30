@@ -158,10 +158,23 @@ Buttons App::buttons() const {
         break;
     case Page::Academy:
         for(int i=0;i<Courses;++i)stack(edge,bottom-gap,i,Courses,Op::Topic,i);
-        foot(Op::Prev,0,4,sheet>0);
-        foot(Op::Next,1,4,sheet<2);
-        foot(Op::Learn,2,4,game.meta.eligible(topicId()));
-        foot(Op::Back,3,4);
+        foot(Op::Prev,0,5,sheet>0);
+        foot(Op::Next,1,5,sheet<2);
+        foot(Op::Arts,2,5);
+        foot(Op::Learn,3,5,game.meta.eligible(topicId()));
+        foot(Op::Back,4,5);
+        break;
+    case Page::Arts:
+        for(int i=0;i<SpellForms;++i)stack(edge,bottom-gap,i,SpellForms,Op::ArtCard,i);
+        foot(Op::Prev,0,5,sheet>0);
+        foot(Op::Next,1,5,sheet<2);
+        foot(Op::TryArt,2,5);
+        foot(Op::SetArt,3,5,maySetArt());
+        foot(Op::Back,4,5);
+        break;
+    case Page::ArtConfirm:
+        foot(Op::Back,0,2);
+        foot(Op::TrainArt,1,2,game.meta.canTrain(sheet,artSlot));
         break;
     case Page::Port:{
         const int n=3;
@@ -290,8 +303,13 @@ Buttons App::buttons() const {
             int pitch=(bottom-h/3)/2;
             row(h/3,pitch-gap,Op::Again,0,2);
             row(h/3,pitch-gap,Op::NewBoard,1,2);
-            row(h/3+pitch,pitch-gap,Op::Opponents,0,2);
-            row(h/3+pitch,pitch-gap,Op::Reselect,1,2);
+            if(testingArt()) {
+                row(h/3+pitch,pitch-gap,Op::ChangeArt,0,2,-1);
+                row(h/3+pitch,pitch-gap,Op::ChangeArt,1,2,1);
+            }else {
+                row(h/3+pitch,pitch-gap,Op::Opponents,0,2);
+                row(h/3+pitch,pitch-gap,Op::Reselect,1,2);
+            }
         }else {
             int pitch=(bottom-h/3)/2;
             row(h/3,pitch-gap,Op::Again,0,2);

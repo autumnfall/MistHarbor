@@ -8,7 +8,7 @@ using namespace mh;
 
 static void reload(Game& g) {
     unsigned char bytes[SaveSize];
-    const int version=g.run.convoyRules() || g.meta.keepsCareer()?12:g.run.taskRules() || g.meta.hasOrders()?11:g.run.heirloomRules() || g.meta.needsFolio()?10:g.run.anchorRules() || g.meta.extendedJournal()?9:g.run.trialRules() || g.meta.hasLogbook()?8:g.run.navRules() || g.meta.hasStudies()?7:g.run.manaRules()?6:g.run.extended()?5:g.run.dark() || (g.meta.flags & (7<<6))?4:3;
+    const int version=g.run.artRules() || g.meta.hasArts()?13:g.run.convoyRules() || g.meta.keepsCareer()?12:g.run.taskRules() || g.meta.hasOrders()?11:g.run.heirloomRules() || g.meta.needsFolio()?10:g.run.anchorRules() || g.meta.extendedJournal()?9:g.run.trialRules() || g.meta.hasLogbook()?8:g.run.navRules() || g.meta.hasStudies()?7:g.run.manaRules()?6:g.run.extended()?5:g.run.dark() || (g.meta.flags & (7<<6))?4:3;
     assert(encode(g,bytes,sizeof bytes) && bytes[4]==version);
     Game restored;
     assert(decode(restored,bytes,sizeof bytes) && !std::memcmp(&g,&restored,sizeof g));

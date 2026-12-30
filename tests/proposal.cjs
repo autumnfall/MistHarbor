@@ -471,6 +471,7 @@ catch{({chromium}=require('node:module').createRequire(process.execPath)('playwr
       });
       assert.equal(tested,9);
       await nav.nth(3).click();await screenshot('compare');
+      await require('./study060.cjs')(page,screenshot);
       await require('./study059.cjs')(page,screenshot);
       await require('./study058.cjs')(page,screenshot);
       await require('./study057.cjs')(page,screenshot);
@@ -701,7 +702,7 @@ catch{({chromium}=require('node:module').createRequire(process.execPath)('playwr
       await page.goto(url+'#folio57');await page.reload();
       assert.equal(await nav.nth(2).getAttribute('aria-pressed'),'true');
       assert(await page.locator('#piece57').isVisible());
-      for(const target of ['flags58','growth58','map56','ratesStudy56','map55','ratesStudy55','choiceCard','tideCard','scoring51','eliteCard']){
+      for(const target of ['rates60','flags58','growth58','map56','ratesStudy56','map55','ratesStudy55','choiceCard','tideCard','scoring51','eliteCard']){
         await page.goto(url+'#'+target);await page.reload();
         assert.equal(await nav.nth(3).getAttribute('aria-pressed'),'true');
         assert(await page.locator('#'+target).isVisible());
@@ -718,6 +719,6 @@ catch{({chromium}=require('node:module').createRequire(process.execPath)('playwr
       assert.deepEqual(errors,[]);
       await page.close();
     }
-    console.log('PASS 952 matched 0.5.9 route and loadout rows, 504 career points, 546 matched 0.5.8 mission and flag rows, 288 growth records, nine titles, 0.5.7 voyage, replay, spending and career panels, 0.5.5 and 0.5.6 in 256 views, 2x64 routes and 720 stops, spell ranks and refunds, six-branch 0.5.3 figures, 35 equipment summaries, 448 decision profiles, 58 current and 58 historical weights, 100 High Tide stage comparisons, 80 per-rival High Tide points, 288 single and 720 paired combat examples, three role tabs, four sections, 320/390/1200 px, reroll confirmation, shop, rest, calculator and trial filters');
+    console.log('PASS nine active skills, 288 paired 0.6.0 rows, 952 matched 0.5.9 route and loadout rows, 504 career points, 546 matched 0.5.8 mission and flag rows, 288 growth records, nine titles, 0.5.7 voyage, replay, spending and career panels, 0.5.5 and 0.5.6 in 256 views, 2x64 routes and 720 stops, spell ranks and refunds, six-branch 0.5.3 figures, 35 equipment summaries, 448 decision profiles, 58 current and 58 historical weights, 100 High Tide stage comparisons, 80 per-rival High Tide points, 288 single and 720 paired combat examples, three role tabs, four sections, 320/390/1200 px, reroll confirmation, shop, rest, calculator and trial filters');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

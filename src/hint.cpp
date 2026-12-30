@@ -137,6 +137,8 @@ struct Guide {
             // A free repair preserves the current action and all primed effects.
             if(f.instant)value+=45;
             if(f.reserve)value+=3*f.reserve;
+            // Reinforcements are consumed on the next normal turn only.
+            if(f.relief)value+=3*f.relief;
             if(f.foe) {
                 if(run.manaRules()) {
                     value+=10*f.nextMana+3*(f.nextMana/3);

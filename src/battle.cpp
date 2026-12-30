@@ -61,7 +61,27 @@ Text outcome(const Forecast& f,int start) {
     if(f.spawn && textWidth(line)<259)line<<"  新蟹 +1";
     return line;
 }
-Text effects(const Forecast& f,bool recap) {
+// Use the snapshot in the forecast. The live wallet, shield or board may
+// already have changed by the time this stroke appears in a receipt.
+Text castEffect(const Run& r,const Forecast& f) {
+    Text note;
+    if(!f.cost || !r.form)return note;
+    if(f.relief)note<<"下笔盾 +"<<f.relief;
+    else if(f.artRefund)note<<"技能返蓝 +"<<f.artRefund;
+    else if(f.salvoCut)note<<"减攻 "<<f.salvoCut;
+    else if(f.pincer)note<<"夹击 +"<<f.pincer;
+    else if(r.art()==ShockArmor && f.blocked>=BraceThreshold)
+        note<<"含震甲 "<<r.spell().bonus[f.spellTier()];
+    else if(f.foe && f.hull) {
+        if(r.art()==ShockArmor)note<<"未挡满 "<<BraceThreshold;
+        else if(r.art()==Reflux)note<<"未满 "<<RefluxGold<<" 金";
+        else if(r.art()==ChainFire)note<<"未续连";
+        else if(r.art()==Suppression && f.kinds[Shot]<4)note<<"不足四炮";
+        else if(r.art()==Crossfire && f.kinds[Coin]<3)note<<"不足三金";
+    }
+    return note;
+}
+Text effects(const Run& r,const Forecast& f,bool recap) {
     Text line;
     if(f.instant)return Text("急修沙漏   实修 +")<<f.heal<<"   不耗回合";
     const bool support=!f.kinds[Shot];
@@ -110,10 +130,14 @@ Text effects(const Forecast& f,bool recap) {
     if(f.counter && (f.hit || f.parried))line<<"合计 "<<f.hit+f.counter<<"  ";
     if(recap && f.blocked)line<<"挡 "<<f.blocked<<"  ";
     if(recap && f.hurt)line<<"受伤 "<<f.hurt;
+    // Keep this visible when the second line is occupied by boss advice.
+    const Text effect=castEffect(r,f);
+    if(effect[0])line<<"  "<<effect;
     if(textWidth(line)>300) {
         // Reserve enough room for the previous-turn prefix on a 360 px LCD.
         line=Text("直伤 ")<<f.hit<<"  反击 "<<f.counter<<"  格挡 "<<f.blocked<<"  受伤 "<<f.hurt;
-        if(f.drained)line<<"  敌回 "<<f.drained;
+        if(effect[0])line<<"  "<<effect;
+        else if(f.drained)line<<"  敌回 "<<f.drained;
         else if(f.bypassed)line<<"  已绕甲";
         else if(f.absorbed)line<<"  甲 -"<<f.absorbed;
     }
@@ -236,6 +260,7 @@ Text preparation(const Run& r) {
     if(r.supplyShield())t<<"盾板 +"<<r.supplyShield()<<"  ";
     if(r.kit==PowderKit)t<<"首段炮 +6  ";
     if(r.kit==ShieldKit)t<<"战前盾 +8  ";
+    if(r.delayedShield())t<<"轮班盾 +"<<r.delayedShield()<<"  ";
     if(r.bank)t<<"上轮留盾 "<<r.bank<<"  ";
     if(r.prepared)t<<"战备护盾 +6  ";
     if(r.heldShot && r.captain==Gunner)t<<"引信 首炮段 +6  ";
@@ -382,14 +407,29 @@ void orderHint(Canvas c,const Run& r,const Text& mana,int left,int right,Ink col
         badge<<"胜后计";ink=Mint;brief="已满足";
     }else if(r.round>=r.taskDeadline()) {
         badge<<"已超时";ink=Fog;brief="超时";
+    }else if(r.task()==SpellTask) {
+        // The current cast can use coins from this gesture. A pearl and
+        // skill refunds are only available for the following gesture.
+        const int need=2*ManaStep;
+        const int now=r.mana+(planned?f->charge+f->melted:0);
+        if(now>=need) {
+            badge<<(planned?"可施法":"可放中高档");brief="可施法";ink=Gold;
+        }else if(planned && (!f->foe || r.round+1==r.taskDeadline())) {
+            if(!f->foe)badge<<"不计";
+            else badge<<"差 "<<need-now<<" 蓝";
+            brief="不计";ink=Coral;
+        }else if(planned && f->nextMana>=need) {
+            badge<<"下笔可放";brief="下笔放";ink=Mint;
+        }else {
+            badge<<(planned?"下笔差 ":r.round?"末笔差 ":"差 ")<<need-(planned?f->nextMana:now)<<" 蓝";
+            brief="引潮";
+        }
     }else if(planned && (!f->foe || r.round+1==r.taskDeadline())) {
         badge<<"不计";ink=Coral;brief="不计";
     }else if(r.task()==SwiftTask) {
         badge<<"余 "<<r.taskDeadline()-r.round<<" 回合";brief="疾航";
-    }else if(r.task()==ShellTask) {
-        badge<<ShellLength<<" 格破蟹";brief="破甲";
     }else {
-        badge<<"中高档施法";brief="引潮";
+        badge<<ShellLength<<" 格破蟹";brief="破甲";
     }
     const int width=right-left,main=textWidth(mana);
     const char* hint=main+textWidth(badge)+10<=width?static_cast<const char*>(badge):brief;
@@ -429,7 +469,8 @@ void View::combat(bool receipt) const {
     else if(!receipt && a.suggested && a.options.count>1) {
         int i=a.comparing?a.focus:a.selectedPlan;
         heading<<a.options.move[i].name()<<"  "<<i+1<<"/"<<a.options.count<<"   第 "<<r.round+1<<" 回合";
-    }else if(a.duel())heading<<tides[a.practiceHigh]<<"对练  第 "<<r.round+(receipt?0:1)<<" 回合";
+    }else if(a.testingArt())heading<<"免费试用  第 "<<r.round+(receipt?0:1)<<" 回合";
+    else if(a.duel())heading<<tides[a.practiceHigh]<<"对练  第 "<<r.round+(receipt?0:1)<<" 回合";
     else if(a.training)heading<<a.exercise+1<<"/3  "<<exerciseName[a.exercise];
     else heading<<(r.dark()?"黑潮 ":"")<<r.water()<<"  第 "<<r.round+(receipt?0:1)<<" 回合";
     if(r.manaRules()) {
@@ -439,7 +480,7 @@ void View::combat(bool receipt) const {
         const int start=history || settling?s.mana:r.mana;
         top.fill(0,0,w,26,Deep);
         top.image(faces[r.captain],4,3,20,20);
-        top.text(28,6,spells[r.captain],armed?Gold:Sky);
+        top.text(28,6,r.spell().name,armed?Gold:Sky);
         Text purse;purse<<r.gold<<" 金";
         top.right(w-7,6,purse,Gold);
         if(!a.message() && !a.saveError) {
@@ -471,7 +512,7 @@ void View::combat(bool receipt) const {
                 else if(r.buoyLeft())line<<"浮舱 "<<r.buoyLeft()<<"  第 "<<r.round+1<<" 回合";
                 else line<<"第 "<<r.round+(settling && !move.instant?0:1)<<" 回合";
             }
-            if(r.task() && !receipt && !settling)orderHint(top,r,line,36+textWidth(spells[r.captain]),w-15-textWidth(purse),
+            if(r.task() && !receipt && !settling)orderHint(top,r,line,36+textWidth(r.spell().name),w-15-textWidth(purse),
                 armed?Gold:Paper,valid?&f:nullptr,a.tracing()?a.example.len:a.path.len);
             else top.center(mid+10,6,line,armed?Gold:Paper);
         }
@@ -513,7 +554,7 @@ void View::combat(bool receipt) const {
         top.center(mid,row1,Text("潮汐罗盘   /   ")<<(a.sheet?"原盘":"新盘")<<"   剩余洗牌 "<<r.shuffle,Gold);
         top.center(mid,row2,ds?"Y 切换   A 选定   B 留原盘   已扣 1 次":"可切换预览，保留任一棋盘均扣 1 次",Mint);
     }else if(settling) {
-        top.center(mid,row1,Text("本轮  ")<<effects(s.result,true),Paper);
+        top.center(mid,row1,Text("本轮  ")<<effects(r,s.result,true),Paper);
         top.center(mid,row2,outcome(s.result,s.hp),Mint);
     }else if(!receipt && a.tracing()) {
         if(a.completeTrace()) {
@@ -524,7 +565,7 @@ void View::combat(bool receipt) const {
                 else if(r.manaRules())recap<<"续金回蓝 +"<<f.charge<<"  护盾 +"<<f.newShield<<"  直伤 "<<f.hit;
                 else recap<<"续金翻倍    收入 +"<<f.gain<<"  护盾 +"<<f.newShield<<"  直伤 "<<f.hit;
                 top.center(mid,row1,recap,Gold);
-            }else top.center(mid,row1,effects(f,false),Paper);
+            }else top.center(mid,row1,effects(r,f,false),Paper);
             top.center(mid,row2,a.keyboard?"跟连完成，按 A 出手或 B 退一格":"跟连完成，确认来袭与船体后点出手",Mint);
         }else {
             const int next=a.nextTraceCell();
@@ -578,7 +619,7 @@ void View::combat(bool receipt) const {
         else top.center(mid,row2,guide.continuation?"从青色 1 连到蟹，可停或再连同色 3 枚以上":
                         "从青色 1 连到蟹，这条路没有续连",Sky);
     }else if(valid) {
-        top.center(mid,row1,effects(f,history),f.parried?Sky:Paper);
+        top.center(mid,row1,effects(r,f,history),f.parried?Sky:Paper);
         bool fourthWard=false;
         if(hasPath && r.anchorBonus() && f.kinds[Ward]==3)
             for(int i=0;i<Cells;++i)fourthWard|=links.lit[i] && r.board[i].type==Ward;
@@ -726,13 +767,16 @@ void View::combat(bool receipt) const {
         else if(extra)top.center(mid,row2,Text("沿青标再连 ")<<extra<<" 炮，可破 "<<r.board[guide.crab].hp<<" 血蟹",Sky);
         else top.center(mid,row2,Text("还差 ")<<f.missing<<(a.keyboard?" 枚，可向亮格继续":" 枚，松手不扣回合"),Paper);
     } else if(a.path.cast && r.manaRules()) {
-        top.center(mid,row1,Text(spells[r.captain])<<"  已预备   本笔金币也计入法力",Gold);
+        top.center(mid,row1,Text(r.spell().name)<<"  已预备   本笔金币也计入法力",Gold);
         const int tier=hi(1,r.mana/ManaStep);
-        top.center(mid,row2,Text(spellTiers[tier])<<"  "<<tier*ManaStep<<" 蓝   "<<spellText[r.captain][tier-1],Sky);
+        top.center(mid,row2,Text(spellTiers[tier])<<"  "<<tier*ManaStep<<" 蓝   "<<r.spell().lines[tier-1],Sky);
+    } else if(a.testingArt() && !r.round && !a.practiceBoard) {
+        top.center(mid,row1,Text("试用  ")<<r.spell().name<<"    "<<(ds?"按 L":"点技能")<<"预备，已有 6 蓝",Gold);
+        top.center(mid,row2,r.captain==Warden?"上排四炮破蟹，回接第二排四盾":"上排四炮破蟹，再沿右边连三金",Sky);
     } else if(s.shown && a.now-s.at<1900 && !r.recoverable &&
               !(r.shoalRules() && (r.enemy==1 || (r.enemy==2 && r.action()==Plunder))) && !bossNode(r.node()) && !r.responseLength() && !r.pryShell() && r.action()!=FogVolley && r.action()!=InkClaw && r.action()!=Fury && !r.warnsFury()) {
-        top.center(mid,row1,Text("上回合  ")<<effects(s.result,true),Fog);
-        if((r.triggers&NextTurn) || r.heldShot || r.sighted)top.center(mid,row2,preparation(r),Mint);
+        top.center(mid,row1,Text("上回合  ")<<effects(r,s.result,true),Fog);
+        if((r.triggers&NextTurn) || r.heldShot || r.sighted || r.delayedShield())top.center(mid,row2,preparation(r),Mint);
         else top.center(mid,row2,outcome(s.result,s.hp),Paper);
     } else if(a.studying(LastChance)) {
         if(r.shuffle) {

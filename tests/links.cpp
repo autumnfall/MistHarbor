@@ -28,7 +28,7 @@ Path draw(Run& r,const char* line,bool cast=false) {
 }
 void restore(const Game& g) {
     unsigned char save[SaveSize];Game copy{};
-    assert(check(g) && encode(g,save,SaveSize) && save[4]==(g.run.convoyRules()?12:g.run.taskRules()?11:g.run.heirloomRules()?10:g.run.anchorRules()?9:g.run.trialRules()?8:g.run.navRules()?7:6));
+    assert(check(g) && encode(g,save,SaveSize) && save[4]==(g.run.artRules()?13:g.run.convoyRules()?12:g.run.taskRules()?11:g.run.heirloomRules()?10:g.run.anchorRules()?9:g.run.trialRules()?8:g.run.navRules()?7:6));
     assert(decode(copy,save,SaveSize) && !std::memcmp(&g,&copy,sizeof g));
 }
 Forecast play(Game& g,Path p) {

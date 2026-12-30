@@ -22,7 +22,7 @@ void roundtrip(Game& g) {
     unsigned char bytes[SaveSize];
     Game copy;
     assert(check(g) && encode(g,bytes,sizeof bytes));
-    assert(bytes[4]==(g.run.convoyRules() || g.meta.keepsCareer()?12:g.run.taskRules() || g.meta.hasOrders()?11:g.run.heirloomRules() || g.meta.needsFolio()?10:g.run.anchorRules() || g.meta.extendedJournal()?9:g.run.trialRules() || g.meta.hasLogbook()?8:g.run.navRules() || g.meta.hasStudies()?7:g.run.manaRules()?6:g.run.extended()?5:g.run.dark()?4:3));
+    assert(bytes[4]==(g.run.artRules() || g.meta.hasArts()?13:g.run.convoyRules() || g.meta.keepsCareer()?12:g.run.taskRules() || g.meta.hasOrders()?11:g.run.heirloomRules() || g.meta.needsFolio()?10:g.run.anchorRules() || g.meta.extendedJournal()?9:g.run.trialRules() || g.meta.hasLogbook()?8:g.run.navRules() || g.meta.hasStudies()?7:g.run.manaRules()?6:g.run.extended()?5:g.run.dark()?4:3));
     assert(decode(copy,bytes,sizeof bytes) && !std::memcmp(&g,&copy,sizeof g));
     g=copy;
     bytes[4]=bytes[4]==5?3:5;

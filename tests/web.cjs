@@ -266,7 +266,7 @@ fs.mkdirSync(dir,{recursive:true});
     const records=async()=>{
       const bytes=Buffer.from(await slot(),'base64');
       assert.equal(bytes.length,2048);
-      assert.ok([3,5,6,7,8,9,10,11,12].includes(bytes.readUInt32LE(4)));
+      assert.ok([3,5,6,7,8,9,10,11,12,13].includes(bytes.readUInt32LE(4)));
       return Array.from({length:6},(_,i)=>bytes.readUInt32LE(16+4*i));
     };
     const resume=async()=>{
@@ -615,12 +615,47 @@ fs.mkdirSync(dir,{recursive:true});
     await page.touchscreen.tap(163,493);
     assert.deepEqual(await state(),[4,1]);
     const equipped=Buffer.from(await slot(),'base64');
-    assert.equal(equipped.readUInt32LE(4),12);
+    assert.equal(equipped.readUInt32LE(4),13);
     assert.equal(equipped.readUInt32LE(16+60+1400-630-216-90),1);
     await shot('flask-map');
     await click(57,681);await shot('study-log');
     assert.deepEqual(await state(),[6,1]);
-    console.log('PASS v7 academy to v12 voyage, lamp spending, free navigation, cold restart, equipped course, provisions and log');
+    console.log('PASS v7 academy to v13 voyage, lamp spending, free navigation, cold restart, equipped course, provisions and log');
+    // Compare a phone trial and the paid preference against native saves.
+    const enterArts=async()=>{
+      await click(152,484);await click(243,683);
+      assert.deepEqual(await state(),[27,0]);
+      await click(180,683);
+      assert.deepEqual(await state(),[35,0]);
+    };
+    await restore('art-school');await enterArts();
+    await click(145,598);await shot('art-school');
+    await click(180,683);assert.deepEqual(await state(),[4,2]);
+    await click(221,683);await drag([0,1,2,3,4,9,8,7,6]);
+    await shot('art-ward');await page.mouse.up();
+    await page.waitForTimeout(900);
+    await click(303,683);assert.deepEqual((await state())[0],5);
+    await click(155,548);assert.deepEqual(await state(),[35,0]);
+    assert.equal(await slot(),fixture('art-school'));
+    await click(244,682);assert.deepEqual(await state(),[36,0]);
+    await click(98,683);assert.deepEqual(await state(),[35,0]);
+    assert.equal(await slot(),fixture('art-school'));
+    await click(244,682);await click(266,683);
+    assert.deepEqual(await state(),[35,0]);
+    assert.equal(await slot(),fixture('art-open'));
+    await resume();await enterArts();await click(145,376);await click(244,682);
+    assert.equal(await slot(),fixture('art-original'));
+    await click(145,598);await click(244,682);
+    assert.equal(await slot(),fixture('art-open'));
+    await press('Escape');await press('Escape');assert.deepEqual(await state(),[1,0]);
+    await press('p');assert.deepEqual(await state(),[4,1]);
+    const artRun=Buffer.from(await slot(),'base64');
+    assert.equal(artRun.readUInt32LE(4),13);
+    // v13 stores this voyage's slot after the unlock mask and three preferences.
+    assert.equal(artRun[16+2011+4],2);
+    await resume();assert.deepEqual(await state(),[4,1]);
+    assert.deepEqual(Buffer.from(await slot(),'base64'),artRun);
+    console.log('PASS v13 trial and cancel preserve saves, exact one-time payment, free switching, new voyage and restart');
     assert.deepEqual(errors,[]);
     console.log('PASS offline Chrome: contracts and exact payment, three exercises, split strokes, ten cells, shuffle rescue, medals and Black Tide, replay controls, all seven opponents on page two, crab study, compare and undo, edge cancellation, shield pixels, touch, dual screens, v1 migration, lamps, four new rivals, ten voyages, route scouting, endings checked by seed, exact 48950 end save, v4 night boss unchanged, v5 alert bypass, claw support, 0.4.8 saved fights, calibration, stored shell and map transfer, net jump by lift, continuous drag, near release and undo, port redraft checkpoints, both ports, loss and victory, growth, high tide, audio persistence');
   } finally {await browser.close();}

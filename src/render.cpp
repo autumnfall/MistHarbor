@@ -97,7 +97,7 @@ void View::ocean(int y,int h,int backdrop,bool ship,int foe,bool attack) const {
                         size,size,impact && t%100<57?Paper:0);
     }
     if(impact || (gone && sink<size))splash(top,x,base-4,size/2,Paper);
-    if(recent)exchangeEffects({top.px+y*top.stride,w,h,top.stride},a.strike,r.captain,x1,x2,base-y,size,t);
+    if(recent)exchangeEffects({top.px+y*top.stride,w,h,top.stride},a.strike,r,x1,x2,base-y,size,t);
 }
 
 void View::strip(const char* label,bool showDay) const {

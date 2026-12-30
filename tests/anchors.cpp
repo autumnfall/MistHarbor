@@ -5,7 +5,7 @@
 #include <initializer_list>
 using namespace mh;
 namespace {
-void checkWire(const Game& g,int version=12) {
+void checkWire(const Game& g,int version=13) {
     unsigned char wire[SaveSize],copy[SaveSize];
     Game b;
     assert(check(g) && encode(g,wire,sizeof wire) && wire[4]==version);
@@ -207,7 +207,7 @@ void reinforcements() {
         assert(r.maxLife==hp && r.damage()==hit && r.clawSupport()==k);
         checkWire(game);checkWire(prior,9);
     }
-    std::puts("PASS 18 Claw support levels, previews and fifth victories on v9 and v12");
+    std::puts("PASS 18 Claw support levels, previews and fifth victories on v9 and v13");
 }
 void raids() {
     for(int tide=0;tide<TideCount;++tide)for(int n=0;n<=5;++n) {
@@ -506,7 +506,7 @@ void history() {
     r.begin(801,Warden,m,High,AdvancePay);
     checkWire(g);
     assert(g.entries()==5 && g.entry(0).detail.edition && !g.entry(1).detail.edition);
-    assert(report() && std::strstr(csv,"0.5.5") && std::strstr(csv,"0.5.9"));
+    assert(report() && std::strstr(csv,"0.5.5") && std::strstr(csv,"0.6.0"));
     for(int i=0;i<18;++i) {
         r.begin(121001+i,Gunner,m,Calm);
         r.enter(0);commit(g,line(r,Ward,3));
@@ -524,7 +524,7 @@ void history() {
     unsigned char data[SaveSize];
     for(int i=0;i<4;++i){g.audio=i;checkWire(g);}
     assert(encode(g,data,sizeof data));
-    assert(data[4]==12 && data[8]+256*data[9]==2015);
+    assert(data[4]==13 && data[8]+256*data[9]==2024);
     for(int pos:{144,144+90,144+120+84,144+120+85,16+1824,16+1825,16+1846,16+1853}) {
         unsigned char invalid[SaveSize];
         std::memcpy(invalid,data,SaveSize);
@@ -532,7 +532,7 @@ void history() {
         // Recompute the file's non-cryptographic checksum to reach the
         // decoder's field checks for compact IDs and reserved padding.
         uint32_t sum=2166136261u;
-        for(int j=16;j<16+2015;++j)sum=(sum^invalid[j])*16777619u;
+        for(int j=16;j<16+2024;++j)sum=(sum^invalid[j])*16777619u;
         std::memcpy(invalid+12,&sum,4);
         auto before=g;
         assert(!decode(g,invalid,SaveSize) && !std::memcmp(&before,&g,sizeof g));
@@ -564,7 +564,7 @@ void history() {
     app.key(Key::Cast);assert(app.logOrders && !app.logDetails);
     assert(app.act(Op::Back) && app.act(Op::Logbook) && !app.logDetails && !app.logOrders && !app.sheet);
     assert(!std::memcmp(&app.game,&g,sizeof g));
-    std::puts("PASS native v7/v8 snapshots, 16 archived plus active, packed v12 validation and a byte-exact v9 round, maximal inventory CSV and Y detail");
+    std::puts("PASS native v7/v8 snapshots, 16 archived plus active, packed v13 validation and a byte-exact v9 round, maximal inventory CSV and Y detail");
 }
 }
 int main() {

@@ -29,7 +29,7 @@ bool TaskLog::valid(int edition,int stop,int wins,bool preloaded,unsigned owned,
     return needed<=wins;
 }
 bool Meta::hasOrders() const {
-    if(honors || past.total())return true;
+    if(trained || honors || past.total())return true;
     for(const auto& row:log)if(row.detail.edition>=TaskEdition)return true;
     return false;
 }

@@ -290,7 +290,7 @@ echo 'PASS Old 3DS v7 study, lamp purchase, equipped course, cold restart and pr
 source tests/3ds-logbook.sh
 source tests/3ds-orders.sh
 
-# A synthetic v12 checkpoint at the final boss. Reuse the full-strength
+# A synthetic v13 checkpoint at the final boss. Reuse the full-strength
 # drill board in the real campaign to check the award and save on the ARM.
 slot="$work/dark/Azahar/sdmc/3ds/MistHarbor/voyage"
 mkdir -p "$(dirname "$slot")"
@@ -301,7 +301,7 @@ build/file_test "$slot.sav" 8 29
 cmp "$slot.sav" "$work/eclipse.sav"
 simulate night dark "$rom" blackmedal=X.. blackcaptain=A..
 cmp "$slot.sav" "$work/eclipse.sav"
-echo 'PASS Old 3DS v12 reinforced Black Tide, seven hits, medal, payment, cold restart and unlock'
+echo 'PASS Old 3DS v13 reinforced Black Tide, seven hits, medal, payment, cold restart and unlock'
 unset OLD_3DS
 
 # After a cold start, exercise both music and effects independently. The
@@ -338,3 +338,4 @@ cmp "$slot.sav" "$work/expected.sav"
 cmp "${slot}s.csv" "$work/end.csv"
 unset OLD_3DS
 echo 'PASS packaged CIA executable, 30 stops, native end checkpoint and CSV match the 3DSX'
+source tests/3ds-arts.sh

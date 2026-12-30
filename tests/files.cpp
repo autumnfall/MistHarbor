@@ -104,7 +104,7 @@ int main(int argc,char** argv) {
     if(argc==2 && !std::strcmp(argv[1],"--career")) {
         auto g=careerExample();
         unsigned char bytes[SaveSize];
-        assert(encode(g,bytes,sizeof bytes) && bytes[4]==12);
+        assert(encode(g,bytes,sizeof bytes) && bytes[4]==13);
         assert(std::fwrite(bytes,1,sizeof bytes,stdout)==sizeof bytes);
         return 0;
     }
@@ -133,20 +133,20 @@ int main(int argc,char** argv) {
                 g=folioExample(2);
                 assert(g.run.pick(1,g.meta));
             }else g=flagChart(is("--flag")?2:is("--free")?1:0);
-            char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==12);
+            char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==13);
             assert(std::fwrite(bytes,1,sizeof bytes,stdout)==sizeof bytes);
             return 0;
         }
     }
     if(argc==2 && (!std::strcmp(argv[1],"--ambush") || !std::strcmp(argv[1],"--held") || !std::strcmp(argv[1],"--spent"))) {
         auto g=raidExample(!std::strcmp(argv[1],"--ambush")?2:!std::strcmp(argv[1],"--held")?3:4);
-        char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.convoyRules()?12:g.run.taskRules()?11:10));
+        char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.artRules()?13:g.run.convoyRules()?12:g.run.taskRules()?11:10));
         assert(std::fwrite(bytes,1,sizeof bytes,stdout)==sizeof bytes);
         return 0;
     }
     if(argc==2 && (!std::strcmp(argv[1],"--folio") || !std::strcmp(argv[1],"--bound") || !std::strcmp(argv[1],"--claim"))) {
         auto g=folioExample(!std::strcmp(argv[1],"--folio")?0:!std::strcmp(argv[1],"--bound")?1:2);
-        char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.convoyRules()?12:g.run.taskRules()?11:10));
+        char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.artRules()?13:g.run.convoyRules()?12:g.run.taskRules()?11:10));
         assert(std::fwrite(bytes,1,sizeof bytes,stdout)==sizeof bytes);
         return 0;
     }
@@ -164,7 +164,7 @@ int main(int argc,char** argv) {
             const int length=g.csv(buf,CsvCapacity);
             assert(length && std::fwrite(buf,1,length,stdout)==size_t(length));
         }else{
-            char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.convoyRules()?12:g.run.taskRules()?11:10));
+            char bytes[SaveSize];assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.artRules()?13:g.run.convoyRules()?12:g.run.taskRules()?11:10));
             assert(std::fwrite(bytes,1,sizeof bytes,stdout)==sizeof bytes);
         }
         return 0;
@@ -172,7 +172,19 @@ int main(int argc,char** argv) {
     if(argc==2 && (!std::strcmp(argv[1],"--anchored") || !std::strcmp(argv[1],"--secured"))) {
         const auto g=anchorExample(!std::strcmp(argv[1],"--anchored")?2:3);
         char bytes[SaveSize];
-        assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.convoyRules()?12:g.run.taskRules()?11:10));
+        assert(encode(g,bytes,sizeof bytes) && bytes[4]==(g.run.artRules()?13:g.run.convoyRules()?12:g.run.taskRules()?11:10));
+        assert(std::fwrite(bytes,1,sizeof bytes,stdout)==sizeof bytes);
+        return 0;
+    }
+    if(argc==2 && (!std::strcmp(argv[1],"--art-school") || !std::strcmp(argv[1],"--art-open") ||
+                   !std::strcmp(argv[1],"--art-original"))) {
+        Game g;
+        g.meta.mastery[Warden]=2;g.meta.light=ArtPrice;
+        if(std::strcmp(argv[1],"--art-school"))assert(g.meta.train(Warden,2));
+        if(!std::strcmp(argv[1],"--art-original"))assert(g.meta.equip(Warden,0));
+        char bytes[SaveSize];
+        assert(encode(g,bytes,sizeof bytes));
+        assert((bytes[4]==13)==bool(g.meta.trained));
         assert(std::fwrite(bytes,1,sizeof bytes,stdout)==sizeof bytes);
         return 0;
     }

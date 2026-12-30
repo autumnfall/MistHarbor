@@ -275,6 +275,7 @@ const bool preAnchor=preTrials || std::getenv("MH_PRE_ANCHOR");
 const bool preHeirlooms=preAnchor || std::getenv("MH_PRE_HEIRLOOMS");
 const bool preTasks=preHeirlooms || std::getenv("MH_PRE_TASKS");
 const bool preConvoy=preTasks || std::getenv("MH_PRE_CONVOY");
+const bool preArts=preConvoy || std::getenv("MH_PRE_ARTS");
 const char* taskRoute=std::getenv("MH_TASK_ROUTE");
 const bool logAudit=std::getenv("MH_LOG_AUDIT")!=nullptr;
 const bool countLinks=!previous && std::getenv("MH_LINK_AUDIT");
@@ -335,9 +336,10 @@ int seekSlot(const Run& r) {
 }
 int moveQuality(const Run& r,const Forecast& f) {
     return (f.hull?0:-10000)+(f.foe?0:2000)-110*(f.insured || f.rescued)+
-        6*(r.life-f.foe+f.hull-r.hp)+10*f.nextMana+12*f.ammo+9*f.kills+17*f.combo;
+        6*(r.life-f.foe+f.hull-r.hp)+10*f.nextMana+12*f.ammo+9*f.kills+17*f.combo+3*f.relief;
 }
 const bool measureMana=std::getenv("MH_MANA_AUDIT")!=nullptr;
+const bool measureArt=std::getenv("MH_ART_AUDIT")!=nullptr;
 struct PoolAudit {
     int variant;
     bool seen[ItemCount]={};
@@ -350,6 +352,21 @@ struct PoolAudit {
     int rerolls=0, fees=0, lanterns=0, improved=0, rescues=0, ranked=0, targets=0;
     int boarded=0, mates=0, dives=0, pearls=0, ammo=0, keeps=0, mixes=0, seeks=0, openings=0;
     int starts=0, floats=0, spent=0, practiced=0, flood=0, broken=0;
+    // Count only committed casts and actual conditional effects. Do not
+    // include previews, rejected candidates or instant repairs.
+    int procs=0,cut=0,extraHit=0,artMana=0,nextWard=0,raidSaves=0,wardUsed=0;
+    void recordArt(const Run& r,const Forecast& f,int ready,int required,int relief) {
+        const int shock=r.art()==ShockArmor && f.blocked>=BraceThreshold?r.spell().bonus[f.spellTier()]:0;
+        const bool proc=shock || f.salvoCut || f.artRefund || f.relief || f.pincer;
+        if(proc)assert(r.form && f.cost);
+        procs+=proc;
+        cut+=f.salvoCut;
+        extraHit+=f.pincer+shock;
+        nextWard+=f.relief;
+        wardUsed+=lo(relief,hi(0,f.blocked-(f.shield-relief)));
+        if(f.raidCut && ready+f.charge+f.refund-f.cost-f.artRefund<required)++raidSaves;
+        artMana+=f.artRefund;
+    }
     bool castYet=false;
     void battle(){++battles;castYet=false;}
     void record(const Forecast& f,int cells) {
@@ -460,6 +477,7 @@ struct PoolAudit {
                                 r.tasks.firstPrize(),r.tasks.coverageDrops(),r.tasks.fleetDrops());
         if(reportDecisions)std::printf(",%d,%d,%d,%d,%d,%d,%d,%d",studyDecisions,rerolls,fees,
             lanterns,improved,rescues,ranked,targets);
+        if(measureArt)std::printf(",%d,%d,%d,%d,%d,%d,%d,%d",r.form,procs,cut,extraHit,artMana,nextWard,wardUsed,raidSaves);
         std::puts("");
     }
 };
@@ -602,14 +620,22 @@ void play(StatsAtSea (&log)[Sectors],int seed,int who,int level,int difficulty,i
         }
     }
     const unsigned rules=previous?unsigned(ManaRules):preNav?ManaRules|LinkRules:
-        preTrials?NavProfile:preAnchor?TrialProfile:preHeirlooms?AnchorProfile:preTasks?HeirloomProfile:preConvoy?TaskProfile:CurrentRules;
+        preTrials?NavProfile:preAnchor?TrialProfile:preHeirlooms?AnchorProfile:preTasks?HeirloomProfile:preConvoy?TaskProfile:preArts?ConvoyProfile:CurrentRules;
     if(taskRoute) {
         assert(!preTasks && !career && m.beacon && std::strlen(taskRoute)==Sectors);
         for(int i=0;i<Sectors;++i)assert(taskRoute[i]>='0' && taskRoute[i]<='6');
         m.light+=BannerPrice*Sectors;
         m.honors=HarborHonors;
     }
+    if(const char* slot=std::getenv("MH_ACTIVE_FORM")) {
+        assert(!preArts && !career && slot[0]>='0' && slot[0]<='2' && !slot[1]);
+        if(*slot!='0') {
+            m.light+=ArtPrice;
+            assert(m.train(who,*slot-'0'));
+        }
+    }
     r.begin(10663u*seed,who,m,difficulty,supply,rules,orders);
+    assert(r.form==(preArts?0:m.forms[who]));
     const int decisions=policy==Equipped?studyDecisions:policy>Equipped?AllDecisions:0;
     int guard=0,start=0,gross=0,low=0;
     int linksTotal=0,anchors=0,secured=0,swells=0,stops=0,raids=0,repelled=0;
@@ -706,7 +732,7 @@ void play(StatsAtSea (&log)[Sectors],int seed,int who,int level,int difficulty,i
             ++h.turns;
             const int purse=r.gold;
             const bool wave=r.flood(),anchor=r.anchorBonus(),ambush=r.raid();
-            const int available=r.mana,required=r.raidNeed(),fee=r.raidCost();
+            const int available=r.mana,required=r.raidNeed(),fee=r.raidCost(),relief=r.delayedShield();
             if(pool && wave)++pool->flood;
             assert(r.resolve(p,g.meta,f,traceStations?&details:nullptr));
             if(traceStations)station.hit(beforeMove,r,f,details,p.len,m);
@@ -735,6 +761,7 @@ void play(StatsAtSea (&log)[Sectors],int seed,int who,int level,int difficulty,i
                 assert(check(g));
             }
             if(pool)pool->record(f,p.len);
+            if(pool && measureArt)pool->recordArt(r,f,available,required,relief);
             if(elite) {
                 ++pool->eliteTurns;
                 pool->eliteWounds+=f.hurt;
@@ -920,11 +947,12 @@ void play(StatsAtSea (&log)[Sectors],int seed,int who,int level,int difficulty,i
         assert(row.turns==r.turns && row.stop==r.day+1 && row.hull==r.hp && row.gold==r.gold);
         assert(row.outcome==(r.win?Cleared:Sunk) && row.wins+!r.win==pool->battles);
         assert(!std::memcmp(&row.tasks,&r.tasks,sizeof(TaskLog)));
+        assert(row.form==unsigned(r.form));
         assert(row.pack==supply+3*r.refit && row.orders==orders && row.port==level*Buildings);
         assert(row.totals.lessons==pool->practiced);
         if(!preAnchor) {
             const auto& d=row.detail;
-            assert(d.edition==(preHeirlooms?AnchorEdition:preTasks?RouteEdition:preConvoy?TaskEdition:ConvoyEdition) && d.cells==linksTotal && d.crabs==r.slain);
+            assert(d.edition==(preHeirlooms?AnchorEdition:preTasks?RouteEdition:preConvoy?TaskEdition:preArts?ConvoyEdition:ArtEdition) && d.cells==linksTotal && d.crabs==r.slain);
             assert(d.incoming==lastAction.incoming && d.blocked==lastAction.blocked && d.buoy==lastAction.buoy);
             assert(d.anchors==anchors && d.secured==secured && d.surges==swells && d.calmed==stops);
             assert(row.bosses.volleys==raids && row.bosses.repelled==repelled);
@@ -1081,7 +1109,7 @@ int main(int argc,char** argv) {
             StationTrace::header();
         }
 #endif
-        std::printf("variant,tide,captain,mode,policy,seed,last,win,gear,crew,common,personal,seenCrew,seenCommon,seenPersonal,seenTotal,seen10,seen20,seen29,owned10,owned20,owned29,lateMenus,lateOld,lateSlots,lateFresh,swapped,bought,third,gold,hp,turns%s%s%s%s%s%s%s%s%s%s%s\n",variant>=4?",allowed,shown,got,used":"",variant>=5?",elites,clean,eliteDeath,eliteTurns,eliteWounds,eliteEntry,node,previous":"",variant>=4?",over10,over14,longest,protectedShots,outflanked":"",variant>=5?",third1,third2,third3,third4,third5":"",measureMana?",low,mid,high,battles,castBattles,charge,extra,refund,markets":"",countLinks?",boarded,mates,dives,pearls,ammo,mixes,keeps,seeks,openings":"",navAudit?",supply,course,flasks,floats,absorbed,practiced,surges,broken":"",logAudit?",orders,refit,wonBattles,perfect,benefit,paid,loss1,loss2,loss3,boss1,boss2,boss3,slain":"",logAudit && !preAnchor?(preHeirlooms?",edition,cells,anchors,secured,swells,calmed,lastHit,blocked,buoy":",edition,cells,anchors,secured,swells,calmed,lastHit,blocked,buoy,hull1,limit1,hull2,limit2,hull3,limit3,raids,repelled"):"",taskRoute?",task1,task2,task3,flagsPaid,firstPrize,coverageDrops,fleetDrops":"",reportDecisions?",mask,rerolls,fees,lanterns,improved,rescues,ranked,targets":"");
+        std::printf("variant,tide,captain,mode,policy,seed,last,win,gear,crew,common,personal,seenCrew,seenCommon,seenPersonal,seenTotal,seen10,seen20,seen29,owned10,owned20,owned29,lateMenus,lateOld,lateSlots,lateFresh,swapped,bought,third,gold,hp,turns%s%s%s%s%s%s%s%s%s%s%s%s\n",variant>=4?",allowed,shown,got,used":"",variant>=5?",elites,clean,eliteDeath,eliteTurns,eliteWounds,eliteEntry,node,previous":"",variant>=4?",over10,over14,longest,protectedShots,outflanked":"",variant>=5?",third1,third2,third3,third4,third5":"",measureMana?",low,mid,high,battles,castBattles,charge,extra,refund,markets":"",countLinks?",boarded,mates,dives,pearls,ammo,mixes,keeps,seeks,openings":"",navAudit?",supply,course,flasks,floats,absorbed,practiced,surges,broken":"",logAudit?",orders,refit,wonBattles,perfect,benefit,paid,loss1,loss2,loss3,boss1,boss2,boss3,slain":"",logAudit && !preAnchor?(preHeirlooms?",edition,cells,anchors,secured,swells,calmed,lastHit,blocked,buoy":",edition,cells,anchors,secured,swells,calmed,lastHit,blocked,buoy,hull1,limit1,hull2,limit2,hull3,limit3,raids,repelled"):"",taskRoute?",task1,task2,task3,flagsPaid,firstPrize,coverageDrops,fleetDrops":"",reportDecisions?",mask,rerolls,fees,lanterns,improved,rescues,ranked,targets":"",measureArt?",form,procs,artCut,artDamage,artMana,relief,wardUsed,raidSaves":"");
         const int single=variant>=5?AllElites+(variant-5):-1;
         for(int p=single>=0?single:Wander;p<=(single>=0?single:tide==BlackTide?HuntElites:Safe);++p)
         for(int seed=first;seed<first+count;++seed) {

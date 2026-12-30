@@ -391,9 +391,10 @@ void Run::plan(int from) {
 void Run::begin(uint32_t key,int who,const Meta& meta,int difficulty,int provision,unsigned rules,unsigned orders) {
     *this=Run{};
     magic=rules;
-    if(anchorRules())detail.edition=convoyRules()?ConvoyEdition:taskRules()?TaskEdition:heirloomRules()?RouteEdition:AnchorEdition;
+    if(anchorRules())detail.edition=artRules()?ArtEdition:convoyRules()?ConvoyEdition:taskRules()?TaskEdition:heirloomRules()?RouteEdition:AnchorEdition;
     seed=rng=key?key:1;
     captain=limit(who,0,2);
+    if(artRules() && meta.knowsArt(captain,meta.forms[captain]))form=meta.forms[captain];
     hard=limit(difficulty,Calm,meta.lastTide());
     for(int i=0;i<3;++i)tier[i]=meta.level[i];
     mastery=meta.mastery[captain];

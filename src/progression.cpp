@@ -6,6 +6,18 @@ int bitCount(unsigned mask) {
     for(;mask;mask&=mask-1)++n;
     return n;
 }
+bool Meta::train(int who,int slot) {
+    if(!canTrain(who,slot))return false;
+    light-=ArtPrice;
+    trained|=artBit(who,slot);
+    forms[who]=uint8_t(slot);
+    return true;
+}
+bool Meta::equip(int who,int slot) {
+    if(!knowsArt(who,slot) || forms[who]==slot)return false;
+    forms[who]=uint8_t(slot);
+    return true;
+}
 int Meta::relicMarks(int id) const {
     int n=0;
     for(unsigned row:relicWins)n+=bool(row&relicBit(id));

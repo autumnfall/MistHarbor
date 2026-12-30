@@ -39,7 +39,7 @@ struct View {
     void buttons() const;
     void card(const Button& b,bool lit) const;
 };
-void exchangeEffects(Canvas sea,const Strike& strike,int who,int ship,int foe,int base,int size,int elapsed);
+void exchangeEffects(Canvas sea,const Strike& strike,const Run& run,int ship,int foe,int base,int size,int elapsed);
 void plaque(Canvas c,Rect rect,bool lit,bool down,bool enabled,bool primary=false);
 void pageTitle(Canvas c,int y,const char* label,Ink ink=Gold);
 int attributes(Canvas c,int y,Stats values,int hp,const Run* boosts=nullptr,bool showMana=true);

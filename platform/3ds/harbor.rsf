@@ -15,7 +15,7 @@ Option:
   EnableCompress: true
 SystemControlInfo:
   SaveDataSize: 0KB
-  RemasterVersion: 33
+  RemasterVersion: 34
   StackSize: 0x40000
 RomFs:
   RootPath: "licenses"

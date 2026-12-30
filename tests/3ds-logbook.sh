@@ -56,7 +56,7 @@ simulate afteranchor logbook "$rom" new-log=@263,164.-.. new-page=@236,216.-.. n
 build/file_test --csv build/secured.sav >"$work/secured.csv"
 cmp "${slot}s.csv" "$work/secured.csv"
 cmp "$slot.sav" build/secured.sav
-echo 'PASS Old 3DS four wards, v12 cold resume, anchor counters and final mitigation match native exports'
+echo 'PASS Old 3DS four wards, v13 cold resume, anchor counters and final mitigation match native exports'
 cp tests/fixtures/v8-logbook.bin "$slot.sav"
 simulate oldbook logbook "$rom" old-record=@263,164.-.. old-page=@236,216.-.. legacy-defense=Y... old-export=X.........
 cmp "${slot}s.csv" build/legacy-voyages.csv
@@ -92,7 +92,7 @@ simulate inherited logbook "$rom" new-record=@263,164.-.. new-journal=@236,216.-
 python3 - "${slot}s.csv" <<'PY'
 import csv,sys
 with open(sys.argv[1],encoding='utf-8-sig') as f: row,=csv.DictReader(f)
-assert [row[k] for k in ('记录类型','状态','船长','补给','补给累计数值','船员与遗物','航程规则')]==['随航记录','进行中','铁卫','撞角','1','撞角','0.5.9']
+assert [row[k] for k in ('记录类型','状态','船长','补给','补给累计数值','船员与遗物','航程规则')]==['随航记录','进行中','铁卫','撞角','1','撞角','0.6.0']
 PY
 cp build/claim.sav "$slot.sav"
 simulate claimlog logbook "$rom" claim-files=@263,164.-.. claim-mixed=@236,216.-.. claim-both=X.........

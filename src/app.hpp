@@ -3,7 +3,7 @@
 #include "sound.hpp"
 
 namespace mh {
-inline constexpr char Release[]="0.5.9";
+inline constexpr char Release[]="0.6.0";
 
 // The platform passes logical coordinates. On 3DS all input is local to the touch screen.
 struct Rect {
@@ -27,7 +27,7 @@ struct Layout {
 
 enum class Page {
     Home, Select, Port, Help, Sailing, Paused, Inventory, Retire, Debrief,
-    Codex, Supplies, LightConfirm, RestArea, Tuning, LeaveConfirm, Review, Opponents, Archive, ConfirmImport, ConfirmExport, RouteDetails, Medals, Replay, Contracts, MixColor, DeckChoice, StockChoice, Academy, Trials, Refits, Logbook, Folio, PayConfirm, Lighthouse, FlagConfirm
+    Codex, Supplies, LightConfirm, RestArea, Tuning, LeaveConfirm, Review, Opponents, Archive, ConfirmImport, ConfirmExport, RouteDetails, Medals, Replay, Contracts, MixColor, DeckChoice, StockChoice, Academy, Trials, Refits, Logbook, Folio, PayConfirm, Lighthouse, FlagConfirm, Arts, ArtConfirm
 };
 enum class Op {
     Start, Training, Port, Guide, Choose, Difficulty, Depart, Back, Level, Prev, Next,
@@ -38,7 +38,8 @@ enum class Op {
     Compare, Plan, UsePlan, ClosePlans, MoreTargets, Follow, TraceNext, TraceBack, SwitchExercise, Medals, SeaRecord, SelectTide, TryGuardian, Replay, PreviousBeat, Play, NextBeat,
     Contracts, SelectContract, SignContract, Loadout, Cast, SetColor, CompareDeck, KeepDeck, FindStock, ChooseStock, ReplaceStock, Academy, Topic, Learn,
     Trials, ToggleTrial, ClearTrials, Refits, Blueprint, Refit, Logbook, ExportCsv, LogDetails,
-    Folio, InspectRelic, BindRelic, TakeRelic, PayGold, Tasks, PickTask, SignTask, OfferFlag, RaiseFlag, LogOrders, Career
+    Folio, InspectRelic, BindRelic, TakeRelic, PayGold, Tasks, PickTask, SignTask, OfferFlag, RaiseFlag, LogOrders, Career,
+    Arts, ArtCard, SetArt, TrainArt, TryArt, ChangeArt
 };
 // Keep values stable for the two small platform bridges (Wasm and JNI).
 enum class Transfer { None=0, Export=1, Import=2, Undo=3, Apply=4, Csv=5 };
@@ -111,6 +112,12 @@ struct App {
     Layout layout;
     Page page=Page::Home, helpFrom=Page::Home, academyFrom=Page::Home;
     int academySheet=0, topic=0;
+    int artSlot=0, trialHero=-1;
+    bool testingArt() const {return trialHero>=0 && training;}
+    bool maySetArt() const {
+        return game.meta.knowsArt(sheet,artSlot)?game.meta.forms[sheet]!=artSlot:game.meta.canTrain(sheet,artSlot);
+    }
+    int chosenForm(int hero) const {return training && !duel()?0:game.meta.forms[hero];}
     unsigned orders=0;
     bool logDetails=false,logOrders=false,showCareer=false;
     Page refitFrom=Page::Port,logbookFrom=Page::Archive;

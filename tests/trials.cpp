@@ -20,7 +20,7 @@ Game start(unsigned orders=TrialMask,int supply=NoSupply,int tide=Calm,bool fit=
     assert(check(g));
     return g;
 }
-void save(const Game& g,int version=12) {
+void save(const Game& g,int version=13) {
     unsigned char data[SaveSize],copy[SaveSize];
     Game b;
     assert(check(g) && encode(g,data,sizeof data) && data[4]==version);
@@ -166,7 +166,7 @@ void voyage() {
         save(g);
         r.begin(123,Corsair,g.meta,Calm,RepairKit,NavProfile,TrialMask);
         assert(!r.trials && !r.trialRules() && !r.refit);
-        save(g,12); // v12 history travels with this older campaign.
+        save(g,13); // v13 history travels with this older campaign.
     }
     auto hungry=start(Shortage),fresh=start(0);
     for(auto* g:{&hungry,&fresh}) {
@@ -240,7 +240,7 @@ void carapace() {
     std::puts("PASS iron crabs guard the current stroke, a kill immediately cancels one claw, next armour matches");
 }
 void builds() {
-    for(unsigned rules:{unsigned(NavProfile),unsigned(TrialProfile),unsigned(AnchorProfile),unsigned(HeirloomProfile),unsigned(TaskProfile),unsigned(CurrentRules)}) {
+    for(unsigned rules:{unsigned(NavProfile),unsigned(TrialProfile),unsigned(AnchorProfile),unsigned(HeirloomProfile),unsigned(TaskProfile),unsigned(ConvoyProfile),unsigned(CurrentRules)}) {
         bool v8=rules&TrialRules;
         for(int n=3;n<=6;++n) {
             auto g=start(0);
@@ -281,10 +281,10 @@ void builds() {
             assert(view.amount[Report::Hit][Gunboat]==(v8?lo(8,n*2):9));
             assert(view.amount[Report::Hit][Bounty]==(v8?5:6));
             fire(g,p);assert(r.triggers&BoatUsed);
-            save(g,rules==CurrentRules?12:rules==TaskProfile?11:rules==HeirloomProfile?10:rules==AnchorProfile?9:v8?8:7);
+            save(g,rules==CurrentRules?13:rules==ConvoyProfile?12:rules==TaskProfile?11:rules==HeirloomProfile?10:rules==AnchorProfile?9:v8?8:7);
         }
     }
-    std::puts("PASS v7 to v12 thresholds for partial block, full block, consecutive shields, cannon and bounty");
+    std::puts("PASS v7 to v13 thresholds for partial block, full block, consecutive shields, cannon and bounty");
 }
 void raidDemo(bool convoy) {
     std::printf("[");
@@ -388,7 +388,7 @@ void invalid() {
     g.run.lastColor=0;invalid(g);
     g.run.lastColor=5;invalid(g);
     g.run.lastColor=1;g.run.trials=Shortage;invalid(g);
-    std::puts("PASS v12 header, profile, badges, plans, refit and combat-only field validation");
+    std::puts("PASS v13 header, profile, badges, plans, refit and combat-only field validation");
 }
 void logbook() {
     Game g;

@@ -230,6 +230,43 @@ void View::facilities() const {
         }
         return;
     }
+    if(a.page==Page::Arts || a.page==Page::ArtConfirm) {
+        const auto& m=g.meta;
+        const int hero=a.sheet,slot=a.artSlot,y=h-134;
+        const auto& spell=ability(hero,slot);
+        const bool confirm=a.page==Page::ArtConfirm;
+        const bool equipped=m.forms[hero]==slot,known=m.knowsArt(hero,slot);
+        outlook(0,y,2);
+        top.plate({mid-123,y-53,246,45},Deep,5);
+        top.image(faces[hero],mid-119,y-51,41,41);
+        top.text(mid-72,y-46,Text(captains[hero].name)<<"    主动进阶   "<<hero+1<<"/3",CaptainInk[hero]);
+        top.text(mid-72,y-26,Text("已装备  ")<<ability(hero,m.forms[hero]).name,Mint);
+        top.edge(y);
+        top.center(mid,y+9,Text(spell.name)<<"    灯火 "<<m.light<<"    已学 "<<bitCount(m.trained)<<"/6",Gold);
+        for(int i=0;i<3;++i) {
+            const int py=y+32+i*20;
+            top.plate({mid-135,py-3,46,18},Panel,4);
+            top.center(mid-112,py,Text()<<(i+1)*ManaStep<<" 蓝",Sky);
+            top.text(mid-79,py,spell.lines[i],Paper);
+        }
+        Text line;
+        if(!known && m.mastery[hero]<2)line<<captains[hero].name<<"船长室 "<<m.mastery[hero]<<"/2，满级可学";
+        else if(!known && m.light<ArtPrice)line<<"还差 "<<ArtPrice-m.light<<" 灯火，可先免费试用";
+        else if(!known)line<<"花 "<<ArtPrice<<" 灯火永久学会，之后免费切换";
+        else if(equipped)line<<"下次出港使用此技能，可与战术搭配";
+        else line<<"免费切换，下次出港生效";
+        top.center(mid,y+96,line,known?Mint:Gold);
+        top.center(mid,y+115,a.active()?"本次航程保持原技能，试用不影响存档":"试用从 6 蓝开始，可用同一棋盘比较",Fog);
+        if(confirm) {
+            const int x=lower.w/2,cy=lower.h/2;
+            lower.center(x,cy-(ds?93:138),Text("解锁「")<<spell.name<<"」",Gold);
+            pageTitle(lower,cy-(ds?66:94),captains[hero].name,Paper);
+            lower.center(x,cy-(ds?23:36),Text("港口灯火  ")<<m.light<<" → "<<m.light-ArtPrice,Mint);
+            lower.center(x,cy+(ds?3:6),"永久学会并装备，下次出港生效",Paper);
+            lower.center(x,cy+(ds?30:60),"保留原技能，之后可免费换回",Fog);
+        }
+        return;
+    }
     if(a.page==Page::Academy) {
         const auto& m=g.meta;
         const int id=a.topicId(),who=a.sheet,style=m.selected[who],y=h-124;
@@ -243,7 +280,7 @@ void View::facilities() const {
         top.center(mid,y+8,Text("灯火 ")<<m.light<<"    已学 "<<m.completed()<<"/9    每人可装一项",Gold);
         top.center(mid,y+29,Text("每战首次")<<subject.task<<"，"<<subject.effect,Paper);
         top.center(mid,y+50,"满足条件并获胜可集印，无需先装备",Sky);
-        top.center(mid,y+70,"每项每海域最多一印，演练不计",Fog);
+        top.center(mid,y+70,"每海一印    进阶可试用和更换主动技能",Fog);
         Text status;
         if(m.knows(id))status<<"免费切换，下次出港生效";
         else if(m.marks[id]<subject.marks)status<<"还差 "<<subject.marks-m.marks[id]<<" 印    学会后自动装备";
@@ -340,16 +377,20 @@ void View::facilities() const {
         // Only list changed effects. No reroll, item pickup or temporary
         // purchase is needed to draw this screen.
         int row=0;
-        const int pitch=ds?35:51,edge=ds?9:14;
+        // Reflux can drop at the same purchase as all four passive bonuses.
+        const bool reflux=r.losesReflux(buy.fee);
+        const int pitch=reflux?(ds?27:40):(ds?35:51),edge=ds?9:14;
         lower.center(lower.w/2,ds?10:27,"付款后的变化",Gold);
         const auto line=[&](int id,const char* value) {
             const int y=(ds?32:64)+pitch*row++;
             lower.plate({edge,y,lower.w-2*edge,pitch-4},Panel,5);
-            itemArt(lower,id,edge+19,y+pitch/2-2,ds?23:30);
-            lower.text(edge+39,y+pitch/2-8,perks[id].name,Paper);
+            if(id<0)lower.icon(Coin,edge+19,y+pitch/2-2,ds?21:28);
+            else itemArt(lower,id,edge+19,y+pitch/2-2,ds?23:30);
+            lower.text(edge+39,y+pitch/2-8,id<0?r.spell().name:perks[id].name,Paper);
             lower.right(lower.w-edge-9,y+pitch/2-8,value,Coral);
         };
-        const bool risk=r.losesCoverage(buy.fee) || (buy.item==Insurance && left<InsuranceGold);
+        if(reflux)line(-1,Text("返蓝暂停，还差 ")<<RefluxGold-left<<" 金");
+        const bool risk=r.insuranceDrop(buy.fee,buy.item);
         if(risk)line(Insurance,r.insured?"连金少 4 盾，复活已用":"连金盾与复活暂时失效");
         if(buy.item==Ledger && !r.fleetAt(left))line(Ledger,"不足 7 金，暂时无加成");
         else if(r.has(Ledger) && r.fleetBonus()>r.fleetAt(left))
@@ -375,6 +416,7 @@ void View::facilities() const {
         }
         Text note;
         if(risk)note<<"再攒 "<<InsuranceGold-left<<" 金恢复海险"<<(r.insured?"的连金盾":"");
+        else if(reflux)note<<"持有 "<<RefluxGold<<" 金即可恢复技能返蓝";
         else note<<"攒回金币可恢复加成";
         lower.center(lower.w/2,lower.h-(ds?63:104),note,Mint);
         return;

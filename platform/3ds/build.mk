@@ -52,5 +52,5 @@ $(OUT)/MistHarbor-3DS.zip: $(OUT)/MistHarbor.3dsx
 
 $(OUT)/MistHarbor.cia: build/3ds/game.elf build/3ds/game.smdh build/3ds/banner.bnr platform/3ds/harbor.rsf $(LICENSES) $(wildcard $(MAKEROM))
 	mkdir -p "$(@D)"
-	$(MAKEROM) -f cia -o $@ -target t -desc app:4 -rsf platform/3ds/harbor.rsf -ver 89 \
+	$(MAKEROM) -f cia -o $@ -target t -desc app:4 -rsf platform/3ds/harbor.rsf -ver 96 \
 	    -elf $< -icon build/3ds/game.smdh -banner build/3ds/banner.bnr -exefslogo

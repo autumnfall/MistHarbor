@@ -5,11 +5,11 @@
 #include <initializer_list>
 using namespace mh;
 namespace {
-void wire(const Game& g,int edition=12) {
+void wire(const Game& g,int edition=13) {
     unsigned char bytes[SaveSize],again[SaveSize];
     assert(check(g) && encode(g,bytes,SaveSize) && bytes[4]==edition);
     if(edition==11)assert(bytes[8]+256*bytes[9]==2024);
-    if(edition==12)assert(bytes[8]+256*bytes[9]==2015);
+    if(edition==13)assert(bytes[8]+256*bytes[9]==2024);
     if(edition==10)assert(bytes[8]+256*bytes[9]==1948);
     Game restored;
     assert(decode(restored,bytes,SaveSize));
@@ -131,7 +131,7 @@ void carry() {
                 assert(row.pack==relicPack(id) && row.outcome==Retreated && row.totals.benefit==1);
                 char csv[CsvCapacity+1];
                 const int n=copy.csv(csv,CsvCapacity);assert(n);csv[n]=0;
-                assert(std::strstr(csv,perks[id].name) && std::strstr(csv,"0.5.9"));
+                assert(std::strstr(csv,perks[id].name) && std::strstr(csv,"0.6.0"));
             }
             r.pick(0,m);
             // Browse independent, non-deep offers after taking the heirloom.
@@ -181,7 +181,7 @@ void format() {
     // A later vessel can still use a legacy profile in a mixed journal.
     r.begin(1351,Gunner,m,Calm,NoSupply,AnchorProfile);wire(g);
     assert(r.detail.edition==AnchorEdition && !r.heirloomRules());
-    std::puts("PASS full v12 collection and mixed journal, four audio settings, malformed masks and incompatible supplies");
+    std::puts("PASS full v13 collection and mixed journal, four audio settings, malformed masks and incompatible supplies");
 }
 void controls() {
     for(int height:{0,Layout::MinHeight,720,Layout::MaxHeight}) {
@@ -259,7 +259,7 @@ void weather() {
         int cash=r.gold;
         assert(r.pick(2,g.meta) && r.segmentBonus(Ward)==BoostPerRank);
         assert(r.gold==cash+(profile==AnchorProfile?3:0));
-        wire(g,profile==AnchorProfile?9:12);
+        wire(g,profile==AnchorProfile?9:13);
     }
     std::puts("PASS archived storm silver and live segment upgrade remain distinct");
 }

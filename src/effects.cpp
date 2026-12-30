@@ -198,7 +198,7 @@ void incoming(Canvas c,const Strike& strike,int ship,int foe,int base,int size,i
     }
     if(t<335)return;
     const auto& f=strike.result;
-    if(f.blocked || f.parried || f.deflected || f.suppressed || f.rageBroken) {
+    if(f.blocked || f.parried || f.deflected || f.suppressed || f.salvoCut || f.rageBroken) {
         int r=reach*3/4;
         if(t<470) {
             for(int d=-1;d<=1;d+=2) {
@@ -267,7 +267,7 @@ void spellEffects(Canvas c,int who,const Forecast& f,int ship,int foe,int y,int 
         for(int i=1;i<tier;++i)if(end-i*11>start)c.star(x+i*11,cy,Gold,3);
     }
 }
-const char* response(const Strike& s,int who) {
+const char* response(const Strike& s,const Run& run) {
     const auto& f=s.result;
     if(f.rescued)return "返魂钟";
     if(f.insured)return "海险契约";
@@ -286,17 +286,18 @@ const char* response(const Strike& s,int who) {
     case Crash:return "修理减伤";
     default:break;
     }
-    if(f.cost)return spells[who];
+    if(f.cost)return run.spell().name;
     if(f.fullBlock)return "全数格挡";
     if(f.combo)return "破蟹续连";
     if(f.kills)return "击破甲板蟹";
     return nullptr;
 }
 }
-void exchangeEffects(Canvas c,const Strike& s,int who,int ship,int foe,int base,int size,int t) {
+void exchangeEffects(Canvas c,const Strike& s,const Run& run,int ship,int foe,int base,int size,int t) {
+    const int who=run.captain;
     const auto& f=s.result;
     const int y=base-size/3;
-    if(f.hit>f.stolenAttack && t<150)shell(c,ship,foe,y,size,t,false,Gold);
+    if(f.hit>f.stolenAttack+f.pincer && t<150)shell(c,ship,foe,y,size,t,false,Gold);
     if(f.cost && t<510)spellEffects(c,who,f,ship,foe,y,size,t);
     if(f.hit && t>=150 && t<310)spray(c,foe-size/5,y,Gold,t-150,size/3);
     if(f.hit<s.life && t>=150 && t<510)incoming(c,s,ship,foe,base,size,t);
@@ -320,7 +321,7 @@ void exchangeEffects(Canvas c,const Strike& s,int who,int ship,int foe,int base,
     }else if(t>=350 && f.blocked)impactTag(c,ship,t-350,"格挡",f.blocked,Sky);
     else if(t>=350 && f.heal)impactTag(c,ship,t-350,"修复",f.heal,Mint);
     if(t>=560) {
-        const char* tag=response(s,who);
+        const char* tag=response(s,run);
         if(!tag)return;
         int x=c.w/2,cy=c.h/2;
         int w=textWidth(tag)/2+11;
@@ -383,7 +384,8 @@ void View::replay() const {
             call<<"来袭 "<<earlier<<" → "<<f.incoming;
             one<<foes[r.enemy].name<<" "<<s.attack<<"   甲板蟹 "<<s.crabs<<" × "<<s.claw;
             two<<"破蟹减 "<<f.kills*s.claw<<"   化招减 "<<saved;
-            if(f.stolenAttack)two<<"   含夺攻 "<<f.stolenAttack;
+            if(f.pincer)two<<"   夺攻 "<<f.stolenAttack<<" 夹击 +"<<f.pincer;
+            else if(f.stolenAttack)two<<"   含夺攻 "<<f.stolenAttack;
             else if(f.rageBroken)two<<"   打断重压";
             else if(f.parried)two<<"   重钳反弹";
             else if(f.unload)two<<"   卸甲";
@@ -409,7 +411,7 @@ void View::replay() const {
         if(s.bonusHp || s.bonusGold)two<<"   战后另加  修复 "<<s.bonusHp<<"   金币 "<<s.bonusGold;
         else if(f.cost || f.charge) {
             two<<"   法力 "<<s.mana<<" → "<<f.nextMana;
-            if(f.cost)two<<"  "<<spells[r.captain]<<" "<<spellTiers[f.spellTier()];
+            if(f.cost)two<<"  "<<r.spell().name<<" "<<spellTiers[f.spellTier()];
         }
         else if(f.spawn)two<<"   新蟹登船";
         else if(f.recovered)two<<"   含追回 "<<f.recovered;

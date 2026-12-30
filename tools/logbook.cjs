@@ -13,14 +13,18 @@ catch{sharp=require('node:module').createRequire(process.execPath)('sharp');}
      relics.some(([n,c,b,t],i)=>!n||+c!==Math.floor(i/6)||!b||!/^[012]$/.test(t)))throw Error('Invalid relic list');
   const [terms,...missions]=read('build/tasks.tsv').trimEnd().split(/\r?\n/).map(line=>line.split('\t'));
   if(terms.length!==4 || missions.length!==4 || missions.some(row=>row.length!==6))throw Error('Invalid mission list');
+  const skills=read('build/arts.tsv').trimEnd().split(/\r?\n/).map(line=>line.split('\t'));
+  if(skills.length!==9 || new Set(skills.map(a=>a[2])).size!==9 ||
+    skills.some(([h,s,name],i)=>+h!==Math.floor(i/3)||+s!==i%3||!name))throw Error('Invalid skills');
   const [items,...night]=read('build/night.tsv').trimEnd().split(/\r?\n/).map(line=>line.split('\t'));
-  if(items.length!==3 || night.length!==36 || new Set(night.map(a=>a.slice(0,3).join('/'))).size!==36 ||
+  if(items.length!==3 || night.length!==48 || new Set(night.map(a=>a.slice(0,3).join('/'))).size!==48 ||
     night.some(a=>a.length!==7 || a.slice(2).some(k=>!/^\d+$/.test(k))))throw Error('Invalid raid table');
   const convoy=Object.fromEntries(night.map(a=>[a.slice(0,3).join('/'),a.slice(3).map(Number)]));
   let source=read('platform/web/records.html');
   for(const [key,value] of Object.entries({
     SCRIPT:read('platform/web/records.js'),VERSION:version,
     RELICS:JSON.stringify(relics),PRICES:JSON.stringify(prices.map(Number)),
+    ARTS:JSON.stringify(skills.map(a=>a[2])),
     TERMS:JSON.stringify(terms),MISSIONS:JSON.stringify(missions),
     RAID:JSON.stringify(convoy),CARGO:JSON.stringify(items.map(Number)),
     ICON:binary('platform/web/icon.png'),HARBOR:art.toString('base64'),

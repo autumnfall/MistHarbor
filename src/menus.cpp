@@ -142,6 +142,7 @@ void View::logbook() const {
     Text conditions;
     if(!row.orders)conditions<<(old?"旧档快照，未记录的项目留空":"未开启试炼");
     for(int i=0;i<TrialCount;++i)if(row.orders&trialBit(i))conditions<<challenges[i].title<<"  ";
+    if(row.detail.edition>=ArtEdition)conditions<<"    主动 "<<ability(row.captain,row.form).name;
     top.center(mid,y+73,conditions,row.orders?Gold:Fog);
     top.center(mid,y+94,Text("回合 ")<<row.turns<<"    最长 "<<row.longest<<" 格    胜 "<<row.wins<<" 战    强敌 "<<row.victories(),Paper);
     Text resources;
@@ -182,7 +183,7 @@ void View::logbook() const {
         Text status;
         if(row.pack>=FirstHeirloom) {
             status<<"首胜 ";
-            if(row.detail.edition==ConvoyEdition && jobs.firstPrize()>=2)status<<"首领战";
+            if(row.detail.edition>=ConvoyEdition && jobs.firstPrize()>=2)status<<"首领战";
             status<<(jobs.firstPrize()?jobs.firstPrizeName():row.outcome==InProgress?"待领取":"未领取")<<"    ";
         }
         status<<"升旗花 "<<jobs.spending()<<"    交付得 "<<TaskPay*jobs.completed()<<" 灯火";
@@ -334,7 +335,8 @@ void View::guide() const {
         const int who=a.sheet-6,x=lower.w/2;
         const int start=ds?38:69,step=ds?31:50;
         ocean(0,top.h-77,1,true);
-        logTitle(top,who<0?"法力与技能":spells[who],
+        const int slot=who<0?0:a.helpFrom==Page::Paused && who==r.captain?r.form:a.chosenForm(who);
+        logTitle(top,who<0?"法力与技能":ability(who,slot).name,
             who<0?"通常从零开始，法力上限 9 点":captains[who].name);
         header(lower,ds?8:17,Text("航行指南   ")<<a.sheet+1<<"/"<<a.pages());
         if(who<0) {
@@ -344,10 +346,10 @@ void View::guide() const {
         }else {
             lower.center(x,start,"点技能预备，再点一次取消",Sky);
             for(int j=0;j<3;++j)
-                lower.center(x,start+(j+1)*step,Text()<<(j+1)*3<<" 蓝  "<<spellText[who][j],j==2?Gold:Paper);
+                lower.center(x,start+(j+1)*step,Text()<<(j+1)*3<<" 蓝  "<<ability(who,slot).lines[j],j==2?Gold:Paper);
             const char* notes[]={"齐射不参与破蟹，穿甲最多抵消实际护甲",
                 "技能盾能挡伤，巨钳反弹仍要手动连盾","只夺本体剩余攻击，夺取多少就打多少"};
-            lower.center(x,start+4*step,notes[who],Mint);
+            lower.center(x,start+4*step,slot?ability(who,slot).focus:notes[who],Mint);
         }
         return;
     }
@@ -505,9 +507,9 @@ void View::manifest() const {
     const int y=top.h-104,size=lo(88,top.h-159);
     if(r.manaRules()) {
         const int spacing=(y-48)/4;
-        top.center(mid,48+spacing/2-6,Text(spells[r.captain])<<"   /   主动   L 预备",Sky);
+        top.center(mid,48+spacing/2-6,Text(r.spell().name)<<"   /   主动   L 预备",Sky);
         for(int k=0;k<3;++k)
-            top.center(mid,48+spacing/2-6+(k+1)*spacing,Text()<<(k+1)*3<<" 蓝   "<<spellText[r.captain][k],Paper);
+            top.center(mid,48+spacing/2-6+(k+1)*spacing,Text()<<(k+1)*3<<" 蓝   "<<r.spell().lines[k],Paper);
     }else top.image(faces[r.captain],mid-size/2,48+(y-48-size)/2,size,size);
     top.center(mid,y,Text(captains[r.captain].trait)<<"  /  被动",CaptainInk[r.captain]);
     top.center(mid,y+18,r.passiveLine(),Paper);
@@ -635,8 +637,13 @@ void View::review() const {
     else if(f.rescued)note<<"返魂钟生效，保留 10 点船体";
     else if(f.insured)note<<"海险契约生效，扣 10 金保留 6 船体";
     else if(f.raidCost)note<<"击退夜袭  来袭 -"<<f.raidCut<<"   退敌耗 "<<f.raidCost<<" 蓝   余 "<<f.nextMana;
-    else if(f.cost)note<<spells[r.captain]<<"  "<<spellTiers[f.spellTier()]<<"   法力 "<<s.mana<<" +"<<f.charge<<" -"<<f.cost
-        <<(f.refund?" 返 2":"")<<"   余 "<<f.nextMana<<(!f.foe || !f.hull?"  战后清空":"");
+    else if(f.cost) {
+        note<<r.spell().name<<"  "<<spellTiers[f.spellTier()]<<"  法力 "<<s.mana<<" +"<<f.charge<<" -"<<f.cost;
+        if(f.refund || f.pearl)note<<" 返 "<<f.refund+f.pearl;
+        note<<"  余 "<<f.nextMana;
+        if(!f.foe || !f.hull)note<<"  战后清空";
+        else if(f.relief)note<<"  下笔盾 +"<<f.relief;
+    }
     else if(s.bonusHp || s.bonusGold)note<<"战后另得   修复 +"<<s.bonusHp<<"    金币 +"<<s.bonusGold;
     else if(f.drained)note<<"水母吸潮恢复 "<<f.drained<<" 点，现有生命 "<<f.foe;
     else if(f.parried)note<<"反弹 "<<f.parried<<" 已计入反击，本回合格挡 "<<f.blocked;
@@ -661,7 +668,7 @@ void View::review() const {
         else lower.icon(icons[j],28,center,ds?20:29);
         const char* label=j==Report::Mana && id==Report::Coins?"闪电金币":
             j==Report::Mana && id==Report::Tune?"首段强化":
-            id==Report::Skill && r.course?syllabus[r.activeCourse()].title:s.report.label(id,r.captain);
+            id==Report::Skill && r.course?syllabus[r.activeCourse()].title:s.report.label(id,r.captain,r.form);
         lower.text(50,center-6,label,Paper);
         lower.text(lower.w-128,center-6,title[j],colors[j]);
         const bool beneficial=(amount>0)!=(j==Report::Wound);
@@ -734,7 +741,7 @@ void View::menu() const {
         top.center(mid,14,title,Gold);
         top.edge(base);
         top.center(mid,base+9,Text(captains[a.who].trait)<<"  /  被动",CaptainInk[a.who]);
-        top.center(mid,base+27,Text(spells[a.who])<<"  /  主动   3 · 6 · 9 法力",Gold);
+        top.center(mid,base+27,Text(ability(a.who,a.chosenForm(a.who)).name)<<"  /  主动   3 · 6 · 9 法力",Gold);
         top.center(mid,base+47,captains[a.who].desc,Paper);
         top.center(mid,base+65,captains[a.who].bridge,Mint);
         if(a.duel())top.center(mid,base+83,Text(tides[a.practiceHigh])<<"  /  "<<foes[r.enemy].name<<"   对练一场",Fog);
@@ -748,6 +755,7 @@ void View::menu() const {
     case Page::DeckChoice:combat(false);board();break;
     case Page::Lighthouse:case Page::FlagConfirm:orders();break;
     case Page::MixColor:case Page::StockChoice:
+    case Page::Arts:case Page::ArtConfirm:
     case Page::Folio:case Page::Trials:case Page::Refits:case Page::Academy:case Page::Port:case Page::Codex:case Page::Supplies:case Page::Contracts:case Page::PayConfirm:case Page::LightConfirm:
     case Page::RestArea:case Page::Tuning:case Page::LeaveConfirm:facilities();break;
     case Page::Paused: case Page::Retire:

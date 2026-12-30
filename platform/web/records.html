@@ -53,9 +53,10 @@
     <section>
       <div class="bar"><h2>逐局表现</h2><small id="range"></small></div>
       <div class="actions filters">
-        <label>航程规则<select id="edition"><option value="">全部</option><option>0.5.9</option><option>0.5.8</option><option>0.5.7</option><option>0.5.6</option><option>0.5.5</option><option>旧档</option></select></label>
+        <label>航程规则<select id="edition"><option value="">全部</option><option>0.6.0</option><option>0.5.9</option><option>0.5.8</option><option>0.5.7</option><option>0.5.6</option><option>0.5.5</option><option>旧档</option></select></label>
         <label>海况<select id="tide"><option value="">全部</option><option>平潮</option><option>涨潮</option><option>黑潮</option></select></label>
         <label>船长<select id="hero"><option value="">全部</option><option>炮手</option><option>铁卫</option><option>私掠者</option></select></label>
+        <label id="skillLabel" hidden>主动技能<select id="skill"><option value="">全部</option></select></label>
         <label>试炼<select id="trial"><option value="">全部</option><option value="0">未开</option><option value="1">含双蟹</option><option value="2">含逆风</option><option value="4">含缺粮</option><option value="7">三项齐开</option></select></label>
         <label>开局建设<select id="level"><option value="">全部</option><option value="0">零建设</option><option value="partial">1～15 级</option><option value="16">满建设</option></select></label>
         <label>开局补给<select id="supply"><option value="">全部</option></select></label>
@@ -70,7 +71,7 @@
         <div class="tags" id="orderStats"></div><p id="orderNote" class="note"></p>
         <div class="cols">
           <div><h3>委托完成情况</h3><div id="byTask"></div><p class="note">每海分别统计。升旗和免费接取都计入接取次数。</p></div>
-          <div><h3>预领遗物后的第一份奖励</h3><div id="byPrize"></div><p class="note">占比只统计实际选择过奖励的航程。0.5.8 的火药、盾板只在下一战生效，0.5.9 的在每场首领战生效。请结合样本量、海况和所带遗物比较。</p></div>
+          <div><h3>预领遗物后的第一份奖励</h3><div id="byPrize"></div><p class="note">占比只统计实际选择过奖励的航程。0.5.8 的火药、盾板只在下一战生效，从 0.5.9 起在每场首领战生效。请结合样本量、海况和所带遗物比较。</p></div>
         </div>
         <div id="balanceRows">
           <h3>花钱后损失的遗物加成</h3><div id="byBalance"></div>
@@ -87,6 +88,10 @@
         <div class="card"><div class="bar"><h2>补给选择</h2><small>按实际携带分组</small></div><div id="supplies"></div><p class="note">每局实际获得的金币、法力、减伤或额外修理分别计算。预领遗物占用补给栏，收益记为一件，首胜改选战备。不同海况和船长的结果可能相差很大。</p></div>
         <div class="card"><div class="bar"><h2>首领遭遇</h2><small>到达后沉没占比</small></div><div id="bosses"></div><p class="note">沉没率只计算实际挑战过该首领的通关或沉没航程。</p></div>
       </div>
+      <section id="skillReport" class="audit" hidden>
+        <div class="bar"><h2>主动技能</h2><small>低、中、高档为累计施放次数</small></div>
+        <div id="bySkill"></div><p class="note">从 0.6.0 起按每局出港时装备的技能统计。只计通关或沉没的航程。可按海况和船长筛选，少量样本容易受单局结果影响。</p>
+      </section>
       <section class="audit"><details id="routes"><summary>按强敌胜场比较途中与首领战损</summary>
         <div class="bar"><label>查看海域 <select id="seaIndex"><option value="0">第一海 · 龟背礁</option><option value="1">第二海 · 巨钳海沟</option><option value="2">第三海 · 永夜之眼</option></select></label></div>
         <p class="good" id="routeHealth"></p><div id="dangerPath"></div><p class="note" id="routeNote"></p>
@@ -107,13 +112,13 @@
       <article><h3><b>03</b>多次航行</h3><p>新版保留最近 16 局结算和当前航程，0.5.5 保留最近 8 局。可以多选文件，或分批追加，最后导出合并表留在本地。</p></article>
     </div>
     <details><summary>怎样解读旧档、战损和重复记录</summary>
-      <p>支持第 1 到第 12 版存档和 38、48、56、75 列战报。早期版本只能提供累计成绩与当时的一局快照，缺少的数值显示为「—」。勋章证明至少通关过一次，无法推算各海况的历史胜率。</p>
+      <p>支持第 1 到第 13 版存档和 38、48、56、75、76 列战报。早期版本只能提供累计成绩与当时的一局快照，缺少的数值显示为「—」。勋章证明至少通关过一次，无法推算各海况的历史胜率。</p>
       <p>第 10 版起，存档可查看每件专属遗物的首领印记。只计携带时击败的不同首领。战报表格不包含印记，早期航程也无法补记。0.5.7 起记录首领首回合行动前的船体和当时上限，较早的记录不参与满血率计算。</p>
       <p>0.5.8 起记录三海委托、升旗、预领遗物的首胜选择与消费降档。第 11 版起存档还保留全港委托印记，CSV 只保留每趟新取得的印记。旧航程的空白不按零计。</p>
       <p>0.5.9 起按船长和海况保留长期战绩。旧存档只统计仍有明细的结算，无法分组的旧局单列。生涯表按当前显示的一份存档导出，不能用作逐局战报导入。逐局筛选不影响生涯表。</p>
       <p>平均连格用所有已出手格数除以出手回合数，包含连线中的蟹。预览、撤回和沙漏的免费修理均不计入。首领若在反击前被直伤击沉，不计入落锚或涌潮次数。原地续玩的旧航程仍按原规则归档。</p>
       <p>累计通关占比的分母是存档中的全部已结算航次，可能包含主动放弃。逐局通关率按通关次数除以通关和沉没次数之和计算。战损按战斗实际扣除的船体累计，不扣回之后的治疗，不含非战斗事件和献祭。</p>
-      <p>航程规则、种子、船长和海况均相同时视为同一局。已有结局时忽略其在途快照，只有快照时取进度较深的一条。同一航次有矛盾结局会单独提示并从统计和合并表排除。不同玩家请分开读取。</p>
+      <p>航程规则、种子、船长、海况和主动技能均相同时视为同一局。旧版记录的主动技能留空。已有结局时忽略其在途快照，只有快照时取进度较深的一条。同一航次有矛盾结局会单独提示并从统计和合并表排除。不同玩家请分开读取。</p>
       <p>生涯面板优先显示存档。多份存档取结算局数最多的一份，局数相同优先展示分项较多的存档。合并表保留所有无冲突航程，不受当前筛选影响。没有时间戳的记录按导入顺序展示。</p>
     </details>
   </section>

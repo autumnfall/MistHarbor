@@ -118,7 +118,7 @@ inline Game raidExample(int phase,int tide=BlackTide,int count=2,unsigned orders
     }
     Forecast f;
     assert(r.resolve(p,m,f) && f.surgeCut && r.raid() && !r.mana && r.hp);
-    // Seed a reserve in the v12 checkpoint so the same three gold tiles
+    // Seed a reserve in the checkpoint so the same three gold tiles
     // meet the new threshold without casting, and fall short if spent.
     if(r.escorts())r.mana=ManaStep;
     for(int i=0;i<Cells;++i)r.board[i]={Piece((i+i/N)%4),0};

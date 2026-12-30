@@ -2,7 +2,7 @@
 
 namespace mh {
 namespace {
-constexpr uint32_t Tag=0x31484d53,Format=3,BlackFormat=4,DeepFormat=5,ManaFormat=6,NavFormat=7,TrialFormat=8,JournalFormat=9,FolioFormat=10,TaskFormat=11,CareerFormat=12;
+constexpr uint32_t Tag=0x31484d53,Format=3,BlackFormat=4,DeepFormat=5,ManaFormat=6,NavFormat=7,TrialFormat=8,JournalFormat=9,FolioFormat=10,TaskFormat=11,CareerFormat=12,ArtFormat=13;
 // Keep v1-v3 imports and all ordinary campaigns byte-compatible. Mark new
 // states old builds cannot understand (a third difficulty or its medals).
 bool needsBlackFormat(const Game& g) {
@@ -50,9 +50,15 @@ constexpr size_t TaskBytes=FolioBytes+8+(1+LogLimit)*sizeof(TaskLog);
 constexpr size_t ChartSavings=Stops*Lanes;
 constexpr size_t CareerStart=TaskBytes-4-ChartSavings;
 constexpr size_t CareerBytes=CareerStart+TideCount*3*3*3+4;
+// v13 keeps the packed chart, the career totals and every earlier
+// offset intact. Store the unlock mask, three preferences, the current
+// slot and sixteen 2-bit journal slots immediately before audio.
+constexpr size_t ArtStart=CareerBytes-4;
+constexpr size_t ArtBytes=CareerBytes+5+LogLimit/4;
+static_assert(ArtBytes==2024 && LogLimit%4==0 && SpellForms==3,"v13 skill slots");
 static_assert(NodeCount<=16 && FoeCount<=16 && CareerLimit<(1<<24),"v12 packing limits");
 static_assert(CareerBytes==2015 && sizeof(CareerStats)==108,"v12 career totals");
-static_assert(TaskBytes==2024 && sizeof(TaskLog)==4 && sizeof(VoyageRecord)==76,"v11 wire extension");
+static_assert(TaskBytes==2024 && sizeof(TaskLog)==4 && offsetof(VoyageRecord,form)==76,"v11 wire extension");
 static_assert(LegacyBytes==1448 && DeepBytes==1456 && ManaBytes==1464,"v3-v6 checkpoint layout");
 static_assert(offsetof(Meta,mastery)==OldMeta && offsetof(Meta,learned)==V2Meta,"legacy meta changed");
 static_assert(NavBytes==1532 && NavRun==1416 && MoreMeta==52,"v7 checkpoint layout");
@@ -64,12 +70,13 @@ static_assert(offsetof(Run,offers)==offsetof(Run,route)+4*Stops*(Lanes+1) &&
 static_assert(JournalBytes==2008 && FolioMeta==16 && FolioBytes==1948,"v9 and v10 checkpoint layouts");
 static_assert(ToBoard+Cells*sizeof(Tile)+FromBoard==RunBody && sizeof(BossLog)==8 &&
     FolioRow==72 && offsetof(Run,bosses)+8==offsetof(Run,tasks),"v10 field order");
-static_assert(TaskBytes==sizeof(Game)-sizeof(CareerStats)-ChartSize*3-BoardSavings+2,"v11 keeps one live task witness");
+constexpr size_t OldHarbor=offsetof(Meta,past)-LogLimit*(sizeof(VoyageRecord)-offsetof(VoyageRecord,form));
+static_assert(TaskBytes==OldHarbor+offsetof(Run,form)+4-ChartSize*3-BoardSavings+2,"v11 keeps one live task witness");
 static_assert(offsetof(Run,route)==68 && offsetof(Run,unique)-offsetof(Run,offers)==372 &&
     offsetof(Run,lineup)-offsetof(Run,unique)==24 && offsetof(Run,classic)-offsetof(Run,promised)==68,
     "legacy run fields changed");
 static_assert(sizeof(int)==4 && sizeof(Tile)==8 && sizeof(Header)==16,"Expected 32-bit fields");
-static_assert(sizeof(Header)+CareerBytes<=SaveSize && sizeof(Header)+TaskBytes<=SaveSize && sizeof(Header)+TrialBytes<=SaveSize,"Save capacity exceeded");
+static_assert(sizeof(Header)+ArtBytes<=SaveSize && sizeof(Header)+CareerBytes<=SaveSize && sizeof(Header)+TaskBytes<=SaveSize && sizeof(Header)+TrialBytes<=SaveSize,"Save capacity exceeded");
 
 void copy(void* d,const void* s,size_t n) {
     auto to=static_cast<unsigned char*>(d);
@@ -169,6 +176,22 @@ void loadCareer(CareerStats& past,const unsigned char* p) {
         hero.wins=get();hero.sunk=get();hero.retired=get();
     }
 }
+void saveArts(const Game& g,unsigned char* p) {
+    *p++=g.meta.trained;
+    for(auto slot:g.meta.forms)*p++=slot;
+    *p++=uint8_t(g.run.form);
+    for(int i=0;i<LogLimit;i+=4) {
+        unsigned slots=0;
+        for(int j=0;j<4;++j)slots|=g.meta.log[i+j].form<<(2*j);
+        *p++=uint8_t(slots);
+    }
+}
+void loadArts(Game& g,const unsigned char* p) {
+    g.meta.trained=*p++;
+    for(auto& slot:g.meta.forms)slot=*p++;
+    g.run.form=*p++;
+    for(int i=0;i<LogLimit;++i)g.meta.log[i].form=(p[i/4]>>(2*(i%4)))&3;
+}
 bool awardsValid(const Meta& m,const TaskLog& tasks,int hero) {
     for(int i=0;i<Sectors;++i) {
         const int id=tasks.id(i);
@@ -246,6 +269,11 @@ bool check(const Game& g) {
        unsigned(m.light)>999999 || unsigned(m.best)>Cells || unsigned(m.flags)>BadgeMask ||
        unsigned(m.lastCaptain)>2 || unsigned(m.tutorials)>3)return false;
     if((m.flags & (7<<6)) && !m.blackTide())return false;
+    if(m.trained>>6)return false;
+    for(int i=0;i<3;++i) {
+        if(!m.knowsArt(i,m.forms[i]))return false;
+        if((m.trained&(3u<<(2*i))) && m.mastery[i]!=2)return false;
+    }
     if(m.learned>>Studies || (m.honors&~HarborHonors) || (m.honors && !m.beacon))return false;
     if((m.registered()&~RelicMask) || (m.heirlooms&~m.qualified()) || (m.heirlooms && !m.station))return false;
     for(int id=CommonCount;id<DeepStart;++id)
@@ -253,10 +281,12 @@ bool check(const Game& g) {
     for(int i=0;i<LogLimit;++i) {
         const auto& row=m.log[i];
         if(!row.valid() || (row.seed && (i>=m.voyages || (i && !m.log[i-1].seed))))return false;
-        if(!awardsValid(m,row.tasks,row.captain))return false;
+        if(!m.knowsArt(row.captain,row.form) || !awardsValid(m,row.tasks,row.captain))return false;
         if(row.pack>=FirstHeirloom && !m.canCarry(row.captain,packRelic(row.pack)))return false;
     }
-    if(!m.validCareer() || r.convoyRules()!=(r.detail.edition==ConvoyEdition))return false;
+    if(!m.validCareer() || r.convoyRules()!=(r.detail.edition>=ConvoyEdition))return false;
+    if(r.artRules()!=(r.detail.edition==ArtEdition) || !m.knowsArt(r.captain,r.form) ||
+        (r.form && (!r.artRules() || r.mastery!=2)))return false;
     if(!r.detail.valid(r.turns,r.longest) || bool(r.detail.edition)!=r.anchorRules() || (r.anchorRules() && !r.trialRules()))return false;
     if(unsigned(r.day)>=Stops || !r.bosses.valid(r.detail.edition,r.hard,r.day+1,r.turns,r.detail.anchors+r.detail.surges))return false;
     if(r.taskRules()!=(r.detail.edition>=TaskEdition) || r.heirloomRules()!=bool(r.detail.edition>=RouteEdition) || (r.heirloomRules() && !r.anchorRules()) ||
@@ -323,7 +353,8 @@ bool check(const Game& g) {
        (r.pearls() && (!r.has(Pearl) || r.pearls()>2)) ||
        (r.dives() && (!r.has(Diver) || r.dives()>2)) || (r.ammo() && !r.has(Smelter)) ||
        ((r.magic&FiredOnce) && (!r.gateCargo(2) || !r.round)) ||
-       ((r.magic&PrizeShot) && r.captain!=Corsair) ||
+       (r.reliefTier() && (r.art()!=Relief || r.round<=0)) ||
+       ((r.magic&PrizeShot) && r.art()!=Seize) ||
        ((r.magic&PurserUsed) && !r.has(Purser)) || ((r.magic&PearlUsed) && !r.has(Pearl)) ||
        ((r.magic&DiverUsed) && !r.has(Diver)) || ((r.magic&ScarabUsed) && !r.has(Scarab)) ||
        ((r.magic&ChartUsed) && !r.has(Cartographer)) || ((r.magic&WritUsed) && !r.has(Bounty)) ||
@@ -412,7 +443,8 @@ bool encode(const Game& g,void* out,int size) {
     const bool folio=g.run.heirloomRules() || g.meta.needsFolio();
     const bool tasks=g.run.taskRules() || g.meta.hasOrders();
     const bool packed=g.run.convoyRules() || g.meta.keepsCareer();
-    const uint32_t bytes=packed?CareerBytes:tasks?TaskBytes:folio?FolioBytes:journal?JournalBytes:modern?TrialBytes:nav?NavBytes:mana?ManaBytes:deep?DeepBytes:LegacyBytes;
+    const bool arts=g.run.artRules() || g.meta.hasArts();
+    const uint32_t bytes=arts?ArtBytes:packed?CareerBytes:tasks?TaskBytes:folio?FolioBytes:journal?JournalBytes:modern?TrialBytes:nav?NavBytes:mana?ManaBytes:deep?DeepBytes:LegacyBytes;
     auto p=static_cast<unsigned char*>(out);
     auto payload=p+sizeof(Header);
     // The v7 wire layout keeps the original 60-byte harbor and all legacy
@@ -426,8 +458,9 @@ bool encode(const Game& g,void* out,int size) {
     }
     if(tasks)saveTasks(g,payload+FolioBytes-4-(packed?ChartSavings:0));
     if(packed)saveCareer(g.meta.past,payload+CareerStart);
+    if(arts)saveArts(g,payload+ArtStart);
     copy(payload+bytes-4,&g.audio,4);
-    const Header h{Tag,packed?CareerFormat:tasks?TaskFormat:folio?FolioFormat:journal?JournalFormat:modern?TrialFormat:nav?NavFormat:mana?ManaFormat:deep?DeepFormat:needsBlackFormat(g)?BlackFormat:Format,bytes,digest(payload,bytes)};
+    const Header h{Tag,arts?ArtFormat:packed?CareerFormat:tasks?TaskFormat:folio?FolioFormat:journal?JournalFormat:modern?TrialFormat:nav?NavFormat:mana?ManaFormat:deep?DeepFormat:needsBlackFormat(g)?BlackFormat:Format,bytes,digest(payload,bytes)};
     copy(p,&h,sizeof h);
     for(size_t i=sizeof h+bytes;i<SaveSize;++i)p[i]=0;
     return true;
@@ -441,7 +474,8 @@ bool decode(Game& g,const void* in,int size) {
     const bool v2=h.format==2 && h.bytes==V2Meta+V2Run;
     const bool legacy=(h.format==Format || h.format==BlackFormat) && h.bytes==LegacyBytes;
     const bool deep=h.format==DeepFormat && h.bytes==DeepBytes;
-    const bool packed=h.format==CareerFormat && h.bytes==CareerBytes;
+    const bool arts=h.format==ArtFormat && h.bytes==ArtBytes;
+    const bool packed=arts || (h.format==CareerFormat && h.bytes==CareerBytes);
     const bool tasks=packed || (h.format==TaskFormat && h.bytes==TaskBytes);
     const bool folio=tasks || (h.format==FolioFormat && h.bytes==FolioBytes);
     const bool journal=folio || (h.format==JournalFormat && h.bytes==JournalBytes);
@@ -456,6 +490,7 @@ bool decode(Game& g,const void* in,int size) {
         if(!loadJournal(next,p,folio,packed))return false;
         if(tasks)loadTasks(next,p+FolioBytes-4-(packed?ChartSavings:0));
         if(packed)loadCareer(next.meta.past,p+CareerStart);
+        if(arts)loadArts(next,p+ArtStart);
         copy(&next.audio,p+h.bytes-4,4);
     }else {
         copy(&next.meta,p,V2Meta);
@@ -464,7 +499,8 @@ bool decode(Game& g,const void* in,int size) {
         if(modern)loadTrials(next,p+NavBytes-4);
         copy(&next.audio,p+h.bytes-4,4);
     }
-    if(!check(next) || packed!=(next.run.convoyRules() || next.meta.keepsCareer()) ||
+    if(!check(next) || arts!=(next.run.artRules() || next.meta.hasArts()) ||
+       packed!=(next.run.convoyRules() || next.meta.keepsCareer()) ||
        tasks!=(next.run.taskRules() || next.meta.hasOrders()) ||
        folio!=(next.run.heirloomRules() || next.meta.needsFolio()) || journal!=(next.run.anchorRules() || next.meta.extendedJournal()) ||
        modern!=(next.run.trialRules() || next.meta.hasLogbook()) ||

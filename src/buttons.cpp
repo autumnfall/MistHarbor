@@ -147,7 +147,7 @@ void View::card(const Button& button,bool lit) const {
         int x=b.x+size+(ds?15:19);
         c.text(x,b.cy()-(ds?18:24),captains[i].name,CaptainInk[i]);
         c.text(x+57,b.cy()-(ds?18:24),captains[i].trait,Paper);
-        c.text(x+120,b.cy()-(ds?18:24),spells[i],Sky);
+        c.text(x+120,b.cy()-(ds?18:24),ability(i,a.chosenForm(i)).name,Sky);
         c.text(x,b.cy()+(ds?3:6),traits[i],Fog);
         if(i==a.who)c.diamond(b.x+b.w-16,b.cy()-1,5,Gold);
         break;
@@ -297,9 +297,10 @@ void View::card(const Button& button,bool lit) const {
             const int style=g.meta.selected[a.who];
             const bool feint=style && classId(a.who,style-1)==Feint;
             effect<<"每海首场强敌和首领战，开局 +"<<FlaskMana<<" 蓝";
-            tip<<"起手可用"<<spells[a.who]<<"  ";
-            if(a.who==Corsair)tip<<"最多夺 "<<(feint?7:4)<<" 攻";
-            else tip<<spellText[a.who][0];
+            const auto& spell=ability(a.who,a.chosenForm(a.who));
+            tip<<"起手可用"<<spell.name<<"  ";
+            if(a.who==Corsair)tip<<"最多夺 "<<spell.power[1]+(feint?3:0)<<" 攻";
+            else tip<<spell.lines[0];
         }else {
             effect<<"每海抵消半血线以下的 "<<ImprovedFloat<<" 点战损";
             tip<<"三海最多减伤 "<<Sectors*ImprovedFloat<<"，不触发反击";
@@ -398,7 +399,7 @@ void View::buttons() const {
                 a.responses<a.warnings?r.tactic(r.enemy):
                 !r.hp?"已化解特殊攻击，留意下一击和剩余船体":"每次特殊攻击都应对成功";
             lower.center(lower.w/2,ds?38:59,advice,Gold);
-            lower.center(lower.w/2,ds?60:87,"演练结束，正式航程和灯火不变",Fog);
+            lower.center(lower.w/2,ds?60:87,a.testingArt()?Text(r.spell().name)<<"    可换技能重试同一盘":Text("演练结束，正式航程和灯火不变"),Fog);
         }else {
             const auto& f=a.strike.result;
             const bool ok=a.achieved();
@@ -420,10 +421,10 @@ void View::buttons() const {
         const Op op=b.op;
         const Rect box=b.rect;
         const bool down=a.held==j;
-        const bool selected=(op==Op::PickTask && a.mission==i+1) || (op==Op::InspectRelic && a.folioSlot==i) || (op==Op::ToggleTrial && (a.orders&trialBit(i))) || (op==Op::Blueprint && a.blueprint==i) || (op==Op::Topic && i==a.topic) || (op==Op::SeaRecord && a.sheet==i) || (op==Op::Plan && a.focus==i) || (op==Op::Choose && i==a.who) || (op==Op::Target && i==a.target) ||
+        const bool selected=(op==Op::ArtCard && a.artSlot==i) || (op==Op::PickTask && a.mission==i+1) || (op==Op::InspectRelic && a.folioSlot==i) || (op==Op::ToggleTrial && (a.orders&trialBit(i))) || (op==Op::Blueprint && a.blueprint==i) || (op==Op::Topic && i==a.topic) || (op==Op::SeaRecord && a.sheet==i) || (op==Op::Plan && a.focus==i) || (op==Op::Choose && i==a.who) || (op==Op::Target && i==a.target) ||
             ((op==Op::SelectContract || op==Op::ChooseStock) && a.focus==i) || (op==Op::Side && a.page==Page::RouteDetails && a.focus==i);
         const bool lit=down || selected || (a.page!=Page::Replay && j==a.focus && a.keyboard && !a.fighting());
-        const bool primary=op==Op::SignTask || op==Op::TakeRelic || ((op==Op::Learn || op==Op::BindRelic || op==Op::Refit) && b.enabled) || op==Op::KeepDeck || (op==Op::ReplaceStock && b.enabled) || (op==Op::SignContract && b.enabled) || (op==Op::SelectTide && b.enabled) || op==Op::UsePlan || op==Op::EnterLane || op==Op::Start || op==Op::Depart || op==Op::Again ||
+        const bool primary=op==Op::SignTask || op==Op::TakeRelic || ((op==Op::SetArt || op==Op::TrainArt || op==Op::Learn || op==Op::BindRelic || op==Op::Refit) && b.enabled) || op==Op::KeepDeck || (op==Op::ReplaceStock && b.enabled) || (op==Op::SignContract && b.enabled) || (op==Op::SelectTide && b.enabled) || op==Op::UsePlan || op==Op::EnterLane || op==Op::Start || op==Op::Depart || op==Op::Again ||
             (op==Op::Fire && !a.peril && b.enabled) || op==Op::Resume || (op==Op::Home && a.page==Page::Sailing) ||
             (op==Op::VisitRest && b.enabled) || (op==Op::DepartCamp && r.rest);
         plaque(lower,box,lit,down,b.enabled,primary);
@@ -501,6 +502,28 @@ void View::buttons() const {
                 if(on)lower.star(px,cy+9,Paper,3);
                 else lower.diamond(px,cy+9,4,Deep);
             }
+            continue;
+        }
+        if(op==Op::ArtCard) {
+            const auto& spell=ability(a.sheet,i);
+            const int x=box.x+(ds?43:54),y=box.cy();
+            const bool equipped=m.forms[a.sheet]==i,known=m.knowsArt(a.sheet,i);
+            const int icons[]={Shot,Shot,Crab,Ward,Ward,Ward,Shot,Coin,Coin};
+            const int id=artId(a.sheet,i),cx=box.x+(ds?23:28);
+            if(id==Relief) {
+                lower.icon(Ward,cx-4,y-4,ds?23:28);
+                lower.icon(Ward,cx+4,y+5,ds?23:28);
+            }else {
+                lower.icon(icons[id],cx,y,ds?29:36);
+                if(id==ShockArmor)lower.icon(Shot,cx+7,y+6,ds?15:19);
+            }
+            lower.text(x,y-18,Text(spell.name)<<(i?"   进阶":"   初始"),selected?Gold:Paper);
+            Text status;
+            if(equipped)status<<"已装备";
+            else if(known)status<<"免费换装";
+            else status<<ArtPrice<<" 灯火";
+            lower.right(box.x+box.w-11,y-18,status,equipped?Mint:known?Sky:Fog);
+            lower.text(x,y+4,spell.focus,selected?Sky:Paper);
             continue;
         }
         if(op==Op::Topic) {
@@ -660,6 +683,16 @@ void View::buttons() const {
             break;
         case Op::TakeRelic:label<<"预领启航";break;
         case Op::Academy:label<<(a.page==Page::Select || a.page==Page::Port?"研习":"战术研习");ink=Mint;break;
+        case Op::Arts:label<<(ds?"X 进阶":"进阶");ink=Gold;break;
+        case Op::SetArt:
+            if(m.forms[a.sheet]==a.artSlot)label<<"已装备";
+            else if(m.knowsArt(a.sheet,a.artSlot))label<<"装备";
+            else if(m.mastery[a.sheet]<2)label<<"待升阶";
+            else label<<ArtPrice<<" 灯";
+            break;
+        case Op::TrainArt:label<<"解锁并装备";break;
+        case Op::TryArt:label<<(ds?"X 试用":"试用");ink=Mint;break;
+        case Op::ChangeArt:label<<(i<0?"上个技能":"下个技能");break;
         case Op::Learn:{
             const int id=a.topicId();
             if(m.knows(id))label<<(m.selected[a.sheet]==a.topic+1?"卸下":"装备");
@@ -704,13 +737,13 @@ void View::buttons() const {
         case Op::PayGold:label<<"支付 "<<a.payment.fee<<" 金";ink=Gold;break;
         case Op::SignContract:label<<(b.enabled?(ds?"A 签约 ":"签约 "):"需 ")<<Run::contractFee(a.focus)<<" 金";break;
         case Op::Back:label<<(a.page==Page::PayConfirm?"保留金币":a.page==Page::Contracts?"返回补给":a.page==Page::ConfirmImport || a.page==Page::ConfirmExport?"取消":"返回");break;
-        case Op::Prev:label<<(a.page==Page::Academy?"上位船长":"上一页");break;
-        case Op::Next:label<<(a.page==Page::Academy?"下位船长":"下一页");break;
+        case Op::Prev:label<<(a.page==Page::Academy || a.page==Page::Arts?"上一位":"上一页");break;
+        case Op::Next:label<<(a.page==Page::Academy || a.page==Page::Arts?"下一位":"下一页");break;
         case Op::Loadout:label<<(ds?"X 试装":"切换试装");ink=Mint;break;
         case Op::Menu:label<<"菜单";break;
         case Op::Resume:label<<(a.training?"继续演练":"继续航行");break;
         case Op::Ship:label<<(a.page==Page::Opponents?(ds?"Y 配置":"演练配置"):ds && a.page==Page::Sailing?(r.stage==Camp || box.w<80?"X 日志":"X 船队日志"):"船队日志");break;
-        case Op::Home:label<<(a.page==Page::Paused&&!a.training?"保存并回港":"返回港口");break;
+        case Op::Home:label<<(a.testingArt()?"结束试用":a.page==Page::Paused&&!a.training?"保存并回港":"返回港口");break;
         case Op::Retire:label<<"放弃航程";ink=Coral;break;
         case Op::Confirm:label<<"确认放弃";ink=Coral;break;
         case Op::Again:label<<(a.duel()?"原盘重试":"再试一次");break;

@@ -49,10 +49,24 @@ node tests/pages.cjs build/site
 make 3dsx
 # 配置上述 CIA 工具后，可验证全部 3DS 输出
 make 3ds
-python3 tests/exports.py exports --no-android
+python3 -B tests/exports.py exports --3ds-only
 ```
 
-运行 `bash tests/3ds.sh exports` 还需先运行 `make check`，准备 ctrtool、`$THREEDS_SDK/libretro.h` 和 `$THREEDS_SDK/libretro/azahar_libretro.so`。脚本使用隔离的模拟 SD 卡。
+运行 `bash tests/3ds.sh exports` 还需先运行 `make check`，准备 ctrtool、`$THREEDS_SDK/libretro.h` 和 `$THREEDS_SDK/libretro/azahar_libretro.so`。脚本使用隔离的模拟 SD 卡，检查 3DSX 和 CIA 的旧档读取、进阶试用、解锁、重启与通关。
+
+## 复现 0.6.0 主动进阶
+
+`make check` 会校验九项主动的档位说明、各组通关数、配对胜负变化和置信区间，并检查手册及报告与汇总表一致。完整长测单独执行。以下命令在项目根目录运行，原始航程写入 `build/`，只使用模拟账号。
+
+```sh
+make build/long-study
+python3 -B tools/arts_060.py build/arts060 --jobs 8 --compare
+python3 -B tools/arts_060.py build/arts060 --read --compare
+```
+
+- 用 `--only arts` 只跑主测试，`--only deep expert rotate` 单跑复验。中断时用同一可执行文件加 `--resume` 继续。重新编译后如二进制已变，请使用新的目录。
+- 三个技能共享海图编号、路线上限及各流派的构筑。选奖励和购买会优先考虑本流派，但每局能获得的具体遗物取决于实际供应和战况。每笔搜索最多走 14 格，主测试每个起点的访问预算为 120。
+- 更新参数后，将核准的四个 `v060-*.csv` 汇总放入 `docs/trials/`。运行 `make build/arts_test`、`python3 -B tools/handbook_060.py --update`、`make check`。不要发布内部逐局明细或个人存档。
 
 ## 数值复现
 

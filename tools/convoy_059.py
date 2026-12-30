@@ -43,7 +43,7 @@ def run(job, a):
     path = a.folder / ('-'.join(map(str, job))+'.csv')
     env = {k:v for k,v in os.environ.items() if not k.startswith('MH_')}
     flags = arm if arm.isdecimal() else '000'
-    env.update(MH_LOG_AUDIT='1', MH_MANA_AUDIT='1', MH_NAV_AUDIT='1', MH_PORT_LEVEL='2',
+    env.update(MH_PRE_ARTS='1', MH_LOG_AUDIT='1', MH_MANA_AUDIT='1', MH_NAV_AUDIT='1', MH_PORT_LEVEL='2',
                MH_COURSE='-1', MH_SEAS=route, MH_TRIALS='0', MH_LOOT='16,0', MH_TASK_ROUTE=flags)
     if arm=='v58':
         env['MH_PRE_CONVOY']='1'

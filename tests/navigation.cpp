@@ -300,7 +300,7 @@ void academyUI() {
         assert(a.sheet==Warden && a.topicId()==ShieldRam);
         tap(Op::Learn);
         assert(!m.selected[Warden] && !std::memcmp(&original,&r,sizeof r));
-        save(a.game,12);
+        save(a.game,13);
     }
     std::puts("PASS Academy on both screens, controller, touch, purchases, ship selection and loadout snapshot");
 }

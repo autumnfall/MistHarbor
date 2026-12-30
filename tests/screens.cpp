@@ -35,6 +35,34 @@ static void screens(int height) {
     a.tick(4200);
     shot(a,"title");
     {
+        App b;b.resize(height);b.game.meta.mastery[Warden]=2;b.game.meta.light=78;
+        assert(b.act(Op::Start) && b.act(Op::Choose,Warden) && b.act(Op::Academy));
+        b.key(Key::X);assert(b.page==Page::Arts && b.act(Op::ArtCard,2));
+        shot(b,"arts");
+        assert(b.act(Op::SetArt));shot(b,"artConfirm");
+        assert(b.act(Op::Back) && b.act(Op::TryArt));shot(b,"artTry");
+        assert(b.act(Op::Cast));
+        drag(b,{0,1,2,3,4,9,8,7,6});shot(b,"artShield");
+    }
+    {
+        App b;b.resize(height);
+        assert(b.act(Op::Start) && b.act(Op::Choose,Warden) && b.act(Op::Academy));
+        b.key(Key::X);assert(b.act(Op::ArtCard,1) && b.act(Op::TryArt) && b.act(Op::Cast));
+        // With an opening anchor and a low cast this path stops one short.
+        b.drill.run.mana=3;
+        drag(b,{0,1,2,3,4});
+        assert(b.drill.run.preview(b.path).blocked==BraceThreshold-1);
+        shot(b,"shockPending");
+        drag(b,{9,8,7,6});
+        assert(b.drill.run.preview(b.path).blocked>=BraceThreshold);
+        shot(b,"shockCounter");
+    }
+    for(int stack:{0,1}) {
+        App b;b.resize(height);b.game=artPier(2,RefluxGold,stack);
+        assert(b.act(Op::Start) && b.act(Op::Buy,0) && b.page==Page::PayConfirm);
+        shot(b,stack?"refluxStack":"reflux");
+    }
+    {
         App b;b.resize(height);b.game=lighthouse(Warden,1,BlackTide,honorBit(Warden,ShellTask,0)|honorBit(Warden,SpellTask,1));
         assert(b.act(Op::Start));
         shot(b,"tasks-chart");b.key(Key::Cast);

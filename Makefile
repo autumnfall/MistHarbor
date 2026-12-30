@@ -21,7 +21,7 @@ HEADERS := src/harbor.hpp src/sound.hpp
 TEST := build/rules_test
 
 .PHONY: check check-layout black-check economy-check waves-check plans-check sanitize sanitize-view frames web discussion android-libs balance balance-check tactics-check
-check: $(TEST) build/commissions_test build/heirlooms_test build/anchors_test build/trials_test build/navigation_test build/links_test build/mana_test build/expansion_test build/deep_test build/rivals_test build/app_test build/file_test
+check: $(TEST) build/arts_test build/commissions_test build/heirlooms_test build/anchors_test build/trials_test build/navigation_test build/links_test build/mana_test build/expansion_test build/deep_test build/rivals_test build/app_test build/file_test
 	./$(TEST)
 	./build/mana_test
 	./build/links_test
@@ -30,6 +30,7 @@ check: $(TEST) build/commissions_test build/heirlooms_test build/anchors_test bu
 	./build/anchors_test
 	./build/heirlooms_test
 	./build/commissions_test
+	./build/arts_test
 	./build/expansion_test
 	./build/deep_test
 	./build/rivals_test
@@ -40,6 +41,7 @@ check: $(TEST) build/commissions_test build/heirlooms_test build/anchors_test bu
 	python3 -B tools/handbook_057.py
 	python3 -B tools/handbook_058.py
 	python3 -B tools/handbook_059.py
+	python3 -B tools/handbook_060.py
 	./build/app_test
 	./build/file_test
 	./build/file_test --contract >build/contract.sav
@@ -50,15 +52,16 @@ check: $(TEST) build/commissions_test build/heirlooms_test build/anchors_test bu
 	./build/file_test --csv tests/fixtures/v9-logbook.bin >build/anchor-voyages.csv
 	./build/file_test --csv tests/fixtures/v10-logbook.bin >build/folio-voyages.csv
 	./build/file_test --csv tests/fixtures/v11-logbook.bin >build/task-voyages.csv
+	./build/file_test --csv tests/fixtures/v12-logbook.bin >build/convoy-voyages.csv
 	./build/file_test --eclipse >build/raid.sav
 	./build/file_test --csv build/raid.sav >build/raid.csv
-	for mode in career mission mission-shot midcast midcast-shot lighthouse free flag cash debit commission powder ambush held spent folio bound claim anchored secured journal refitted logbook academy trained boarding landed newdeck olddeck seek sought mana cast bank net jump shelf refresh deep folded alert flank pursuit gate slam parry rising rising-hit high-resume; do ./build/file_test --$$mode >build/$$mode.sav || exit 1; done
+	for mode in career mission mission-shot midcast midcast-shot lighthouse free flag cash debit commission powder ambush held spent folio bound claim anchored secured journal refitted logbook academy trained art-school art-open art-original boarding landed newdeck olddeck seek sought mana cast bank net jump shelf refresh deep folded alert flank pursuit gate slam parry rising rising-hit high-resume; do ./build/file_test --$$mode >build/$$mode.sav || exit 1; done
 	./build/file_test --csv build/claim.sav >build/claim.csv
 
 build/expansion_test build/app_test build/file_test build/readability build/screens: tests/contracts.hpp
 build/file_test build/deep_test build/readability build/screens build/trials_test: tests/gate_fixture.hpp
 build/file_test build/screens: tests/links_fixture.hpp tests/folio_fixture.hpp
-build/file_test build/readability build/screens: tests/task_fixture.hpp
+build/file_test build/readability build/screens build/arts_test: tests/task_fixture.hpp
 build/commissions_test build/file_test build/screens: tests/career_fixture.hpp
 
 build:
@@ -117,6 +120,9 @@ build/log-example: $(CORE) $(HEADERS) tools/example_log.cpp Makefile | build
 build/example.csv: build/log-example
 	./build/log-example >$@.tmp && mv $@.tmp $@
 
+build/arts.tsv: build/log-example
+	./build/log-example --arts >$@.tmp && mv $@.tmp $@
+
 build/tasks.tsv: build/log-example
 	./build/log-example --missions >$@.tmp && mv $@.tmp $@
 
@@ -129,7 +135,7 @@ build/folio.tsv: build/log-example
 .PHONY: logbook
 logbook: $(OUT)/MistHarbor-Logbook.html
 
-$(OUT)/MistHarbor-Logbook.html: build/records.wasm build/example.csv build/folio.tsv build/tasks.tsv build/night.tsv platform/web/records.html platform/web/records.js tools/logbook.cjs assets/harbor.png platform/web/icon.png src/app.hpp
+$(OUT)/MistHarbor-Logbook.html: build/records.wasm build/example.csv build/folio.tsv build/tasks.tsv build/arts.tsv build/night.tsv platform/web/records.html platform/web/records.js tools/logbook.cjs assets/harbor.png platform/web/icon.png src/app.hpp
 	$(ART_NODE) tools/logbook.cjs "$@"
 
 web: $(OUT)/MistHarbor.html logbook
@@ -156,6 +162,9 @@ $(TEST): $(CORE) $(HEADERS) tests/rules.cpp Makefile | build
 
 build/expansion_test: $(CORE) $(HEADERS) tests/expansion.cpp Makefile | build
 	$(CXX) $(CXXFLAGS) -Isrc $(CORE) tests/expansion.cpp -o $@
+
+build/arts_test: $(APP) $(HEADERS) src/app.hpp tests/arts.cpp Makefile | build
+	$(CXX) $(CXXFLAGS) -Isrc $(APP) tests/arts.cpp -o $@
 
 build/commissions_test: $(APP) $(HEADERS) src/app.hpp tests/commissions.cpp tests/task_fixture.hpp tests/folio_fixture.hpp Makefile | build
 	$(CXX) $(CXXFLAGS) -Isrc $(APP) tests/commissions.cpp -o $@
@@ -292,6 +301,8 @@ sanitize: | build
 	./build/heirlooms_sanitized
 	$(CXX) $(CXXFLAGS) $(SANITIZE) -Isrc $(APP) tests/commissions.cpp -o build/tasks_sanitized
 	./build/tasks_sanitized
+	$(CXX) $(CXXFLAGS) $(SANITIZE) -Isrc $(APP) tests/arts.cpp -o build/arts_sanitized
+	./build/arts_sanitized
 	$(CXX) $(CXXFLAGS) $(SANITIZE) -Isrc $(CORE) tests/expansion.cpp -o build/expansion_sanitized
 	./build/expansion_sanitized
 	$(CXX) $(CXXFLAGS) $(SANITIZE) -Isrc $(APP) tests/deep.cpp -o build/deep_sanitized

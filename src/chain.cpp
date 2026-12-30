@@ -476,7 +476,8 @@ bool Run::mix(int color) {
 // and the forecast use the same value, including one-turn carried shields.
 int Run::openingShield(Report* report) const {
     const Tally ward{report,Report::Shield};
-    return ward(Report::OldShield,bank)+ward(Tank,(tideRules() && !linkRules()?5:4)*(!round && has(Tank)))+ward(Report::Tower,8*(kit==ShieldKit))
+    return ward(Report::OldShield,bank)+ward(Report::Reinforcements,delayedShield())
+        +ward(Tank,(tideRules() && !linkRules()?5:4)*(!round && has(Tank)))+ward(Report::Tower,8*(kit==ShieldKit))
         +ward(Report::Cargo,supplyShield())
         +ward(Ledger,6*prepared)+ward(Anchor,4*(round<2 && has(Anchor)))
         +ward(Keel,4*(hp*2<=maxhp && has(Keel)));
@@ -720,19 +721,18 @@ Forecast Run::preview(const Path& path,Report* report) const {
         }
         if(f.kinds[Shot] && f.cost && practice(DoubleShot))f.refund+=mp(Report::Skill,3);
         if(f.cost==3)practice(Feint);
+        const int tier=f.spellTier();
+        if((art()==ChainFire && f.combo) || (art()==Reflux && gold>=RefluxGold)) {
+            f.artRefund=spell().bonus[tier];
+            f.refund+=mp(Report::ArtRefund,f.artRefund);
+        }
         f.nextMana=mana+f.charge+mp(Report::Spell,-f.cost)+f.refund;
         f.nextMana+=mp(Report::Spill,lo(0,ManaCap-f.nextMana));
-        if((magic&PrizeShot) && f.kinds[Shot])f.raw+=shot(Report::FollowShot,4);
-        const int tier=f.spellTier();
-        if(captain==Gunner) {
-            constexpr int volley[]={0,6,14,24};
-            f.raw+=shot(Report::Spell,volley[tier]);
-        }else if(captain==Warden) {
-            constexpr int defense[]={0,5,9,12};
-            f.shield+=guarded(Report::Spell,defense[tier]);
-        }
-        else if(tier==2)f.magic|=PrizeShot;
-        else if(tier==3)f.raw+=shot(Report::Spell,10);
+        if((magic&PrizeShot) && f.kinds[Shot])f.raw+=shot(Report::FollowShot,abilities[Seize].bonus[2]);
+        if(captain==Gunner)f.raw+=shot(Report::Spell,spell().power[tier]);
+        else if(captain==Warden)f.shield+=guarded(Report::Spell,spell().power[tier]);
+        else if(art()==Seize && tier==2)f.magic|=PrizeShot;
+        else if(art()==Seize && tier==3)f.raw+=shot(Report::Spell,spell().bonus[tier]);
     }
     f.newShield=f.shield+f.convertedShield;
     f.shield=f.newShield+openingShield(report);
@@ -746,7 +746,7 @@ Forecast Run::preview(const Path& path,Report* report) const {
     }
     // Apply a single penetration budget to armour values, not to damage
     // already reduced to zero. A thick escort can still stop the whole hit.
-    int pierce=captain==Gunner && f.cost>=6?(f.cost==9?10:4):0;
+    int pierce=spell().pierce[f.spellTier()];
     pierce+=AmmoPierce*f.salvo+syllabusPierce;
     const int body=f.unload?0:guard();
     // Carapace guards the entire stroke. Kills prevent the matching
@@ -843,17 +843,22 @@ Forecast Run::preview(const Path& path,Report* report) const {
         }
         f.suppressed=lo(suppress,hi(0,f.incoming-clawDamage()*survivors));
         f.incoming+=damageTaken(Penetrator,-f.suppressed);
+        // Both suppression sources affect only the surviving enemy's own attack.
+        if(art()==Suppression && f.kinds[Shot]>=4 && f.cost) {
+            f.salvoCut=lo(spell().bonus[f.spellTier()],hi(0,f.incoming-clawDamage()*survivors));
+            f.incoming+=damageTaken(Report::Spell,-f.salvoCut);
+        }
         if(captain==Corsair && f.cost) {
             // Steal only what is left of the body attack, never the live crabs.
             // It is returned point for point after armour, before the foe acts.
-            constexpr int steal[]={0,4,8,11};
             const int available=hi(0,f.incoming-clawDamage()*survivors);
-            const int taken=lo(steal[f.spellTier()],available);
+            const int taken=lo(spell().power[f.spellTier()],available);
             const int extra=f.skill && activeCourse()==Feint?lo(3,available-taken):0;
             f.stolenAttack=taken+extra;
             f.incoming+=damageTaken(Report::Spell,-taken)+damageTaken(Report::Skill,-extra);
-            f.hit+=shot(Report::Spell,taken)+shot(Report::Skill,extra);
-            f.raw+=f.stolenAttack;
+            if(art()==Crossfire && f.kinds[Coin]>=3)f.pincer=f.stolenAttack;
+            f.hit+=shot(Report::Spell,taken+f.pincer)+shot(Report::Skill,extra);
+            f.raw+=f.stolenAttack+f.pincer;
             if(f.hit>=life) {
                 f.incoming=f.parried=f.deflected=f.suppressed=0;
                 f.raidCut=0;
@@ -889,8 +894,8 @@ Forecast Run::preview(const Path& path,Report* report) const {
                 f.counter+=reflect(Report::StrongBlock,BraceCounter);
             if(has(Rivets) && f.counter)f.triggers|=ReturnShield;
         }
-        if(captain==Warden && f.cost>=6 && f.blocked>=BraceThreshold)
-            f.counter+=reflect(Report::Spell,f.cost==9?4:2);
+        if((art()==Barricade || art()==ShockArmor) && f.blocked>=BraceThreshold)
+            f.counter+=reflect(Report::Spell,spell().bonus[f.spellTier()]);
         if(f.kinds[Ward] && f.blocked>=8 && practice(SpikedShield))f.counter+=reflect(Report::Skill,6);
         if(f.precise)f.counter+=reflect(Sentinel,6);
         f.counter+=reflect(Report::Parry,f.parried);
@@ -900,8 +905,8 @@ Forecast Run::preview(const Path& path,Report* report) const {
         if(has(Echo) && f.kinds[Ward] && f.blocked && (f.combo || f.shell || (triggers&ConsecutiveWard)))
             f.counter+=reflect(Echo,3+2*(trialRules() && f.blocked>=12));
         if(has(WaveFlag) && f.kinds[Ward])f.nextShot=hi(f.nextShot,lo(waveCap(),f.blocked/2));
-        if(has(Tank))f.reserve=lo(6,f.shield-hi(f.blocked,bank));
-        else if(captain==Warden && f.cost==9)f.reserve=lo(6,lo(f.newShield,f.shield-f.blocked));
+        if(has(Tank))f.reserve=lo(6,f.shield-hi(f.blocked,bank+delayedShield()));
+        else if(art()==Barricade && f.cost==9)f.reserve=lo(6,lo(f.newShield,f.shield-f.blocked));
         // The float catches hull damage below half strength. This is not a
         // shield: it never feeds block counters, pearls or carried shields.
         f.buoy=absorb(hp+f.heal,f.hurt);
@@ -929,6 +934,10 @@ Forecast Run::preview(const Path& path,Report* report) const {
         f.foe+=f.drained;
     }
     if(!f.foe || !f.hull)f.spawn=0;
+    else if(art()==Relief && f.cost) {
+        f.relief=spell().bonus[f.spellTier()];
+        f.magic|=unsigned(f.spellTier())<<ReliefShift;
+    }
     return f;
 }
 Signal Run::push(Path& p,int n) const {
@@ -975,7 +984,7 @@ bool Run::resolve(const Path& path,Meta& meta,Forecast& f,Report* report) {
     practiced|=f.practiced;
     buoySpent+=f.buoy;
     mana=f.nextMana;
-    magic=(magic&~(PrizeShot|LinkCounters))|f.magic|
+    magic=(magic&~(PrizeShot|LinkCounters|ReliefMask))|f.magic|
         (unsigned(pearls()+(f.pearl>0))<<PearlShift)|
         (unsigned(dives()+f.dived)<<DiveShift)|(unsigned(f.ammo)<<AmmoShift);
     if(f.rescued)aid=1;

@@ -26,7 +26,7 @@ simulate delivery orders "$rom" orders-record=@263,164.-.. orders-page=@236,216.
 build/file_test --csv build/commission.sav >"$work/delivery.csv"
 cmp "${slot}s.csv" "$work/delivery.csv"
 cmp "$slot.sav" build/commission.sav
-echo 'PASS Old 3DS touch and keys, free and paid commissions, cancel, cold restart, delivery and 75-column report'
+echo 'PASS Old 3DS touch and keys, free and paid commissions, cancel, cold restart, delivery and 76-column report'
 cp build/cash.sav "$slot.sav"
 simulate nocash orders "$rom" order-port=A... order-pay=A... order-cancel=B....
 cmp "$slot.sav" build/cash.sav

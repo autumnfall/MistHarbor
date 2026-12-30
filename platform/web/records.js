@@ -6,6 +6,7 @@ const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const demo=utf8.decode(bytes('__DEMO__'));
 const header=demo.split(/\r?\n/)[0], columns=header.split(',');
 const oldHeader=columns.slice(0,38).join(','),anchorHeader=columns.slice(0,48).join(','),folioHeader=columns.slice(0,56).join(',');
+const taskHeader=columns.slice(0,75).join(','),skills=__ARTS__;
 const seas=['平潮','涨潮','黑潮'],heroes=['炮手','铁卫','私掠者'];
 const trials=['双蟹','逆风','缺粮'],buildings=['造船厂','招募所','藏宝阁','炮手','铁卫','私掠者','补给站','灯塔'];
 const bosses=['龟背礁','巨钳海沟','永夜之眼'];
@@ -16,10 +17,10 @@ const tasks=__MISSIONS__,[priceFlag,taskPay,insurance,fleet]=__TERMS__;
 const firstPrizes=['3 金币','火药','盾板'];
 const raidTable=__RAID__,[gatePowder,gateShield,shellArmor]=__CARGO__;
 const dropLabel=n=>n===7?'7+':n;
-const strings=new Set([0,2,3,4,6,8,10,35,47,56,60,65,70]);
+const strings=new Set([0,2,3,4,6,8,10,35,47,56,60,65,70,75]);
 const optional=new Set([7,9,11,18,22,26,27,28,29,30,31,32,33,34,38,39,40,41,42,43,44,45,46,48,49,50,51,52,53,54,55]);
 const cap=[0,4294967295,0,0,0,30,0,16,0,255,0,255,1,1,1,47,47,9999,65535,65535,36,30,30,10,10,10,65535,65535,65535,65535,65535,65535,255,255,255,0,999999,999999,65535,65535,255,255,255,255,255,255,255,0,47,47,47,47,47,47,255,255,
-  0,7,7,priceFlag*3,0,3,1,1,1,0,3,1,1,1,0,3,1,1,1];
+  0,7,7,priceFlag*3,0,3,1,1,1,0,3,1,1,1,0,3,1,1,1,0];
 if(cap.length!==columns.length)throw Error('战报表头与本版不符');
 function el(tag,text,cls){
   const item=document.createElement(tag);
@@ -84,7 +85,8 @@ function rowFrom(line,width){
   }
   const wide=width>=48;
   if(!wide)a.push(...Array(9).fill(null),full?'0.5.5':'旧档');
-  const edition=a[47],orders=edition==='0.5.8'||edition==='0.5.9',folio=orders||edition==='0.5.7';
+  const edition=a[47],arts=edition==='0.6.0',convoy=arts||edition==='0.5.9';
+  const orders=convoy||edition==='0.5.8',folio=orders||edition==='0.5.7';
   const measured=edition==='0.5.6'||folio;
   const gear=a[35]?a[35].split('|'):[],heirloom=ownerOf.has(a[8]);
   if(heirloom)ensure(full && folio && ownerOf.get(a[8])===hero && a[9]===1 && gear.includes(a[8]),'传承与船长或遗物不符');
@@ -104,6 +106,10 @@ function rowFrom(line,width){
   }else ensure(a.slice(38,47).every(x=>x===null),'旧版记录不应含有连线或防守明细');
   if(width<56)a.push(...Array(8).fill(null));
   if(width<75)a.push(...Array(19).fill(null));
+  if(width<76)a.push(null);
+  const skill=a[75];
+  if(arts)ensure(skills.includes(skill) && heroes[Math.floor(skills.indexOf(skill)/3)]===hero,'缺少主动技能或与船长不符');
+  else ensure(skill===null,'旧航程不应含有主动技能记录');
   const approach=a[54]!==null || a[55]!==null;
   if(approach){
     ensure(folio && a[54]!==null && a[55]!==null && a[55]<=a[54] &&
@@ -134,15 +140,15 @@ function rowFrom(line,width){
       if(id)signed.push({id,title,sea,n,goal,paid,done,fresh,ready});
     }
     ensure(needed<=a[21] && flags*priceFlag===a[59],'委托胜场或升旗费用不符');
-  }else ensure(a.slice(56).every(x=>x===null),'旧版航程不应含有委托或首胜选择');
+  }else ensure(a.slice(56,75).every(x=>x===null),'旧版航程不应含有委托或首胜选择');
   const mask=a[12]+2*a[13]+4*a[14];
-  return {a,seed,state,tide,hero,stop,mask,full,width,approach,measured,edition,key:[seed,tide,hero,edition].join('/'),
+  return {a,seed,state,tide,hero,stop,mask,full,width,approach,measured,edition,convoy,skill,key:[seed,tide,hero,edition,skill].join('/'),
     final:state!=='进行中',played:state==='通关'||state==='沉没',
     gear,heirloom,orders,signed};
 }
 function parseCsv(text){
   const lines=text.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).filter(x=>x!=='');
-  const width=lines[0]===header?columns.length:lines[0]===folioHeader?56:lines[0]===anchorHeader?48:lines[0]===oldHeader?38:0;
+  const width=lines[0]===header?columns.length:lines[0]===taskHeader?75:lines[0]===folioHeader?56:lines[0]===anchorHeader?48:lines[0]===oldHeader?38:0;
   ensure(lines.length>1 && lines.length<=20001 && width,'请选择雾港猎团导出的原始 CSV 或 .sav 存档');
   return lines.slice(1).map((s,i)=>{
     try{return rowFrom(s,width);}
@@ -155,7 +161,7 @@ function encode(rows){
   return '\ufeff'+[columns.slice(0,width).join(','),...rows.map(r=>r.a.slice(0,width).map((s,i)=>s===null?'':strings.has(i)?quote(s):s).join(','))].join('\r\n')+'\r\n';
 }
 let engine;
-const profileSize=25,infoSize=profileSize+seas.length*heroes.length*3;
+const profileSize=25,artStart=profileSize+seas.length*heroes.length*3,infoSize=artStart+4;
 function readSave(data){
   ensure(data.length===2048,'存档大小应为 2,048 字节');
   if(!engine){
@@ -209,7 +215,7 @@ function ingest({rows,info}){
     // Never add accounts or overlapping backups. Prefer a single save,
     // then the most settlements, coverage, and newest format in that order.
     if(!career){career=p;return;}
-    const score=a=>[+!!a[0],a[1],sum(a.slice(profileSize)),a[0]];
+    const score=a=>[+!!a[0],a[1],sum(a.slice(profileSize,artStart)),a[0]];
     const left=score(career),right=score(p);
     for(let i=0;i<left.length;++i)if(left[i]!==right[i]){
       if(right[i]>left[i])career=p;
@@ -221,7 +227,7 @@ function ingest({rows,info}){
   else for(const r of rows)prefer([0,r.a[36],r.a[37]]);
 }
 const allRows=()=>Array.from(records.values()).filter(x=>!conflicts.has(x.key));
-const settings=['hero','tide','trial','edition','supply','level','mission','prize'];
+const settings=['hero','skill','tide','trial','edition','supply','level','mission','prize'];
 for(const [name] of tasks.slice(1))$('mission').add(new Option('接过'+name,name));
 for(const name of firstPrizes)$('prize').add(new Option(name,name));
 function resetFilters(){for(const k of settings)$(k).value='';$('seaIndex').value='0';}
@@ -229,7 +235,7 @@ function clear(){
   records.clear();conflicts.clear();repeated=imports=page=selected=0;
   focus=[];career=null;example=false;engine=null;
   resetFilters();
-  for(const n of ['profile','source','coverage','lifetimeTable','lifetimeNote','careerStats','badges','careerNote','list','detail','summary','stats','defense','matrix','bars','supplies','bosses','orderStats','orderNote','byBalance','byTask','byPrize','nightGroups','dangerPath','routeNote','routeHealth','hint','range','page'])$(n).replaceChildren();
+  for(const n of ['profile','source','coverage','lifetimeTable','lifetimeNote','careerStats','badges','careerNote','list','detail','summary','stats','defense','matrix','bySkill','bars','supplies','bosses','orderStats','orderNote','byBalance','byTask','byPrize','nightGroups','dangerPath','routeNote','routeHealth','hint','range','page'])$(n).replaceChildren();
   for(const n of ['toolbar','career','results','lifetime'])show(n,false);
   $('harbor').open=false;$('routes').open=false;$('ordersPanel').open=false;
   $('supply').replaceChildren(new Option('全部',''));
@@ -338,7 +344,7 @@ function lifeRows(info){
 function lifetimePanel(){
   show('lifetime',!!career[0]);
   if(!career[0])return;
-  const count=sum(career.slice(profileSize)),gap=career[1]-count;
+  const count=sum(career.slice(profileSize,artStart)),gap=career[1]-count;
   $('coverage').textContent='已有分项 '+count+' 局 · 旧档无明细 '+gap+' 局'+(imports>1?' · 仅取一份存档':'');
   show('lifetimeTable',!!count);
   if(count){
@@ -351,7 +357,7 @@ function lifetimePanel(){
     '还没有可以按船长和海况统计的结算。勋章不能推算通关率。';
 }
 function encodeCareer(info){
-  const known=sum(info.slice(profileSize));
+  const known=sum(info.slice(profileSize,artStart));
   const heads=['存档格式','累计结算','累计通关','旧档无明细',...lifeHeaders];
   const rows=lifeRows(info).map(row=>['v'+info[0],info[1],info[2],info[1]-known,
     ...row.slice(0,2),...(known?row.slice(2):[null,null,null,null,null])]);
@@ -375,6 +381,11 @@ function careerPanel(){
     profile.replaceChildren(up,el('p','研习 '+studies+'/9 项 · 已改装 '+plans+'/3 种补给'),seals);
     if(format>=10)folio(profile,career.slice(20,24));
     if(format>=11)honors(profile,career[24]);
+    if(format>=13) {
+      const equipped=el('div',null,'tags');
+      heroes.forEach((hero,i)=>equipped.append(tag(hero+' · '+skills[i*3+career[artStart+1+i]],'sky')));
+      profile.append(el('h3','主动进阶　'+bits(career[artStart])+' / 6'),el('p','下次出港的技能配置'),equipped);
+    }
   }else{
     stats.append(kpi('未通关',n-w,'含可能的主动放弃'),kpi('通关占比',pct(w,n),'按全部结算计算','gold'));
   }
@@ -406,6 +417,17 @@ function outcomeCell(rows){
 function charts(rows){
   const full=rows.filter(r=>r.full);
   table('matrix',['船长',...seas],heroes.map(who=>[who,...seas.map(t=>outcomeCell(rows.filter(r=>r.tide===t && r.hero===who)))]));
+  const abilityRows=[];
+  for(const [index,name] of skills.entries()){
+    const runs=rows.filter(r=>r.skill===name);
+    if(!runs.length)continue;
+    const one=el('td');
+    one.append(el('strong',name),el('small',heroes[Math.floor(index/3)]+(index%3?' · 进阶':' · 初始')));
+    const casts=[32,33,34].map(k=>sum(runs.map(r=>r.a[k])));
+    abilityRows.push([one,outcomeCell(runs),...casts]);
+  }
+  show('skillReport',abilityRows.length>0);
+  table('bySkill',['主动技能','通关率','低','中','高'],abilityRows);
   const losses=[26,27,28].map(k=>known(full.map(r=>r.a[k])));
   const amounts=losses.map(a=>a.length?sum(a)/a.length:0),peak=Math.max(1,...amounts);
   const bars=$('bars');bars.replaceChildren();
@@ -523,7 +545,7 @@ function spending(rows){
     const picked=prizes.filter(r=>r.a[56]===name);
     const modes=name==='3 金币'?['']:['下战','首领战'];
     for(const mode of modes){
-      const same=picked.filter(r=>!mode || (r.edition==='0.5.9')===(mode==='首领战'));
+      const same=picked.filter(r=>!mode || r.convoy===(mode==='首领战'));
       if(!same.length)continue;
       const cell=el('td',name);
       if(mode)cell.append(el('small',mode));
@@ -546,7 +568,7 @@ function spending(rows){
 function decisionDetail(d,r){
   const a=r.a,line=el('div',null,'tags');
   if(r.heirloom) {
-    const gates=r.edition==='0.5.9';
+    const gates=r.convoy;
     const buff=a[56]==='火药'?(gates?'每场首领战首段炮伤 +'+gatePowder:'下战首段炮伤 +6'):
       a[56]==='盾板'?(gates?'每场首领战第 2 回合 +'+gateShield+' 盾':'下战首回合 +8 盾'):'';
     line.append(tag(a[56]?'首胜 · '+a[56]+(buff?' · '+buff:''):'尚未领取首胜奖励','gold'));
@@ -611,6 +633,7 @@ function detail(r){
   if(a[6])tags.append(tag(a[6]));
   tags.append(tag((r.heirloom?'预领 · ':'')+a[8],'gold'),tag(a[10]==='无'?'未带战术':'战术 '+a[10],'sky'));
   if(r.full){
+    if(r.skill)tags.append(tag('主动 · '+r.skill,'good'));
     tags.append(tag('开局建设 '+a[7]+'/16'));
     if(!r.mask)tags.append(tag('未开试炼'));
     for(let i=0;i<3;++i)if(a[12+i])tags.append(tag(trials[i],'bad'));
@@ -665,7 +688,7 @@ function list(){
   for(let j=page*pageSize;j<Math.min(focus.length,(page+1)*pageSize);++j){
     const r=focus[j],b=el('button'),top=el('div',null,'bar');
     top.append(el('strong',r.tide+' · '+r.hero),el('span',r.state,tone(r)));
-    b.append(top,el('small','第 '+r.stop+' 站 · '+r.a[19]+' 回合 · '+r.a[8]+' · '+r.edition));
+    b.append(top,el('small','第 '+r.stop+' 站 · '+r.a[19]+' 回合 · '+(r.skill||r.a[8])+' · '+r.edition));
     b.setAttribute('aria-pressed',j===selected);
     b.onclick=()=>{
       for(const item of p.children)item.setAttribute('aria-pressed',item===b);
@@ -683,6 +706,7 @@ function filter(){
     mission==='plain'?r.signed.length && !r.a[59]:mission==='skip'?!r.signed.length:r.signed.some(s=>s.title===mission)));
   focus=allRows().filter(r=>accepts(r) && (!prize || r.a[56]===prize) &&(!$('tide').value||r.tide===$('tide').value) &&
     (!$('hero').value||r.hero===$('hero').value) &&
+    (!$('skill').value||r.skill===$('skill').value) &&
     (!$('edition').value||r.edition===$('edition').value) &&
     (!supply||(supply==='*'?r.heirloom:r.a[8]===supply)) &&
     (!level||(r.full && (level==='partial'?r.a[7]>0&&r.a[7]<16:r.a[7]===Number(level)))) &&
@@ -697,6 +721,12 @@ function render(){
   s.replaceChildren(tag(example?'示例数据':imports+' 份文件',example?'gold':'sky'),tag(n+' 局可用','good'));
   if(repeated)s.append(tag('已合并 '+repeated+' 条重复记录'));
   if(conflicts.size)s.append(tag('结局冲突，排除 '+conflicts.size+' 局','bad'));
+  const used=new Set(allRows().map(r=>r.skill).filter(Boolean));
+  show('skillLabel',!!used.size);
+  const spell=$('skill'),last=spell.value;
+  spell.replaceChildren(new Option('全部',''));
+  for(const name of skills)if(used.has(name))spell.add(new Option(name,name));
+  if(used.has(last))spell.value=last;
   show('missionLabel',allRows().some(r=>r.orders));
   show('prizeLabel',allRows().some(r=>r.a[56]));
   const packs=new Set(allRows().map(r=>r.a[8]).filter(Boolean));

@@ -127,7 +127,7 @@ void App::audioUnavailable() {
 
 bool App::load(const void* data,int len) {
     if(!decode(game,data,len))return false;
-    training=false;practiceHigh=Calm;target=0;
+    training=false;trialHero=-1;practiceHigh=Calm;target=0;
     transfer=Transfer::None;fromBackup=false;incoming={};
     cue=after=Theme;
     strike={};
@@ -228,7 +228,7 @@ void App::setPage(Page p) {
     if(p==Page::Home && training) {
         // A drill shares the animation buffer, never the voyage's combat report.
         strike={};
-        training=false;loadout=0;
+        training=false;trialHero=-1;loadout=0;
     }
     if(p==Page::Logbook){focus=3;logDetails=logOrders=false;}
     if(p==Page::Select) {
@@ -271,7 +271,29 @@ const char* App::loadoutName() const {
 }
 void App::previewDrill() {
     if(duel() || exercise==Basic) {
-        prepareDrill(drill,who,target==DrawSlot?lastDraw:target,practiceHigh,practiceBoard);
+        const int hero=testingArt()?trialHero:who;
+        prepareDrill(drill,hero,target==DrawSlot?lastDraw:target,practiceHigh,practiceBoard);
+        auto& r=drill.run;
+        const int slot=testingArt()?artSlot:chosenForm(hero);
+        if(slot) {
+            // Only the sandbox owns this skill. Leave the real harbor,
+            // including its selected captain and account balance, alone.
+            drill.meta.mastery[hero]=r.mastery=2;
+            drill.meta.light=ArtPrice;
+            drill.meta.train(hero,slot);
+            r.form=slot;
+        }
+        if(testingArt()) {
+            // Give each captain the same opening paths for all slots. Four
+            // cannonballs reach a crab, then gold or shields are in range.
+            r.mana=6;
+            if(!practiceBoard) {
+                for(auto& tile:r.board)if(tile.type==Crab)tile={Fix,0};
+                for(int i=0;i<4;++i){r.board[i]={Shot,0};r.board[6+i]={Ward,0};}
+                r.board[4]={Crab,4};
+                r.board[5]=r.board[11]=r.board[17]={Coin,0};
+            }
+        }
         // Optional presets only exist in the isolated practice game. They
         // never affect the voyage, a practice draw, or a fresh board's RNG.
         if(duel() && loadout) {
@@ -385,6 +407,8 @@ bool App::act(Op op,int option) {
         else if(op==Op::SignContract)say("金币不足，可返回领取免费补给");
         else if(op==Op::SelectContract)say("这一栏已没有可签约对象");
         else if(op==Op::OfferFlag || op==Op::RaiseFlag)say(!unlockFlag()?"先免费接取，完成本船长的同名委托":"港口灯火不足，可免费接取");
+        else if(op==Op::SetArt || op==Op::TrainArt)say(game.meta.knowsArt(sheet,artSlot)?"已装备这个主动技能":
+            game.meta.mastery[sheet]<2?"先将对应船长室升到 2 级，可免费试用":"灯火不足，可先免费试用");
         else if(op==Op::Learn)say(game.meta.marks[topicId()]<syllabus[topicId()].marks?
             "按条件赢下战斗，每海域每项记一次":"灯火不足，可先出港积攒灯火");
         else if(op==Op::BindRelic) {
@@ -532,6 +556,44 @@ bool App::act(Op op,int option) {
         sheet=academyFrom==Page::Port?(active()?r.captain:g.meta.lastCaptain):who;
         topic=focus=hi(0,g.meta.selected[sheet]-1);
         break;
+    case Op::Arts:{
+        const int hero=sheet;
+        setPage(Page::Arts);
+        sheet=hero;
+        focus=artSlot=g.meta.forms[sheet];
+        break;
+    }
+    case Op::ArtCard:artSlot=focus=option;break;
+    case Op::SetArt:
+        if(g.meta.knowsArt(sheet,artSlot)) {
+            if(!g.meta.equip(sheet,artSlot))return false;
+            changed();
+            focus=artSlot;
+            say("已换技能，下次出港生效");
+        }else {
+            const int hero=sheet;
+            setPage(Page::ArtConfirm);
+            sheet=hero;
+        }
+        break;
+    case Op::TrainArt:{
+        const int hero=sheet;
+        if(!g.meta.train(hero,artSlot))return false;
+        changed();
+        setPage(Page::Arts);
+        sheet=hero;
+        focus=artSlot;
+        say("已学会并装备，下次出港生效");
+        break;
+    }
+    case Op::TryArt:
+        trialHero=sheet;training=true;target=3;practiceHigh=Calm;practiceBoard=0;exercise=Basic;loadout=0;
+        enter();
+        break;
+    case Op::ChangeArt:
+        artSlot=(artSlot+option+SpellForms)%SpellForms;
+        enter();
+        break;
     case Op::Trials:setPage(Page::Trials);break;
     case Op::ToggleTrial:orders^=trialBit(option);focus=option;break;
     case Op::ClearTrials:orders=0;focus=0;break;
@@ -617,6 +679,12 @@ bool App::act(Op op,int option) {
             setPage(refitFrom);
             if(page==Page::Port)sheet=focus=2;
             if(page==Page::Trials)focus=blueprint;
+        }else if(page==Page::ArtConfirm || page==Page::Arts) {
+            const int hero=sheet;
+            setPage(page==Page::ArtConfirm?Page::Arts:Page::Academy);
+            sheet=hero;
+            if(page==Page::Arts)focus=artSlot;
+            else {topic=hi(0,g.meta.selected[sheet]-1);focus=buttons().find(Op::Arts);}
         }else if(page==Page::Academy) {
             setPage(academyFrom);
             sheet=academySheet;
@@ -647,11 +715,19 @@ bool App::act(Op op,int option) {
         if(page==Page::Port)focus=0;
         if(page==Page::Folio)focus=folioSlot=0;
         if(page==Page::Academy)topic=focus=hi(0,g.meta.selected[sheet]-1);
+        if(page==Page::Arts)artSlot=focus=g.meta.forms[sheet];
         break;
     case Op::Menu:setPage(Page::Paused);break;
     case Op::Resume:setPage(Page::Sailing);break;
     case Op::Ship:helpFrom=page;setPage(Page::Inventory);break;
-    case Op::Home:setPage(Page::Home);break;
+    case Op::Home:
+        if(testingArt()) {
+            const int hero=trialHero;
+            training=false;trialHero=-1;strike={};
+            setPage(Page::Arts);
+            sheet=hero;focus=artSlot;
+        }else setPage(Page::Home);
+        break;
     case Op::Retire:setPage(Page::Retire);break;
     case Op::Confirm:
         r.finish(g.meta,false);
@@ -1377,11 +1453,11 @@ void App::key(Key k) {
         // A touch still selects a card first and leaves departure to its button.
         if(page==Page::Opponents && target==DrawSlot && k==Key::Commit)act(Op::Target,DrawSlot);
         else if(button.op==Op::Choose || button.op==Op::Target)act(Op::Depart);
-        else if(button.op==Op::InspectRelic || button.op==Op::Topic || button.op==Op::Blueprint) {
+        else if(button.op==Op::InspectRelic || button.op==Op::Topic || button.op==Op::ArtCard || button.op==Op::Blueprint) {
             // Walking down to the footer can change the selected card. One A
             // moves to its exact action, and only another A can spend lamps.
             act(button.op,button.option);
-            const Op action=button.op==Op::Topic?Op::Learn:button.op==Op::Blueprint?Op::Refit:
+            const Op action=button.op==Op::ArtCard?Op::SetArt:button.op==Op::Topic?Op::Learn:button.op==Op::Blueprint?Op::Refit:
                 takingRelic()?Op::TakeRelic:Op::BindRelic;
             const int at=list.find(action);
             if(at>=0 && list.items[at].enabled)focus=at;
@@ -1391,6 +1467,8 @@ void App::key(Key k) {
         return;
     }
     if(page==Page::Debrief && training && !duel() && k==Key::Y){act(Op::SwitchExercise);return;}
+    if(k==Key::X && page==Page::Academy){act(Op::Arts);return;}
+    if(k==Key::X && page==Page::Arts){act(Op::TryArt);return;}
     if(k==Key::Y && list.find(Op::Folio)>=0){act(Op::Folio);return;}
     if(k==Key::Y && page==Page::Sailing && list.find(Op::Logbook)>=0){act(Op::Logbook);return;}
     if(k==Key::Y && page==Page::Logbook && list.find(Op::LogDetails)>=0){act(Op::LogDetails);return;}
@@ -1425,7 +1503,7 @@ void App::key(Key k) {
     }
     int dir=(k==Key::Right || k==Key::Down)-(k==Key::Left || k==Key::Up);
     if(!dir)return;
-    if((page==Page::Help || page==Page::Inventory || page==Page::Codex || page==Page::Port || page==Page::Academy || page==Page::Folio || page==Page::Review || page==Page::Logbook)
+    if((page==Page::Help || page==Page::Inventory || page==Page::Codex || page==Page::Port || page==Page::Academy || page==Page::Arts || page==Page::Folio || page==Page::Review || page==Page::Logbook)
         && (k==Key::Left || k==Key::Right)) {
         act(dir>0?Op::Next:Op::Prev);
         return;
@@ -1434,6 +1512,7 @@ void App::key(Key k) {
         focus=(focus+dir+list.count)%list.count;
         if(list.items[focus].enabled)break;
     }
+    if(page==Page::Arts && list.items[focus].op==Op::ArtCard)artSlot=focus;
     if(page==Page::Academy && list.items[focus].op==Op::Topic)topic=focus;
     if(page==Page::Refits && list.items[focus].op==Op::Blueprint)blueprint=focus;
     if(page==Page::Folio && list.items[focus].op==Op::InspectRelic)folioSlot=focus;

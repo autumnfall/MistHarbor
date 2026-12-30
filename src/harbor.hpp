@@ -109,18 +109,34 @@ constexpr unsigned TrialRules=1u<<20, TrialProfile=NavProfile|TrialRules;
 constexpr unsigned AnchorRules=1u<<21, AnchorProfile=TrialProfile|AnchorRules;
 constexpr unsigned HeirloomRules=1u<<22, HeirloomProfile=AnchorProfile|HeirloomRules;
 constexpr unsigned TaskRules=1u<<23, TaskProfile=HeirloomProfile|TaskRules;
-constexpr unsigned ConvoyRules=1u<<24, CurrentRules=TaskProfile|ConvoyRules;
+constexpr unsigned ConvoyRules=1u<<24, ConvoyProfile=TaskProfile|ConvoyRules;
+constexpr unsigned ArtRules=1u<<26, CurrentRules=ConvoyProfile|ArtRules;
+constexpr unsigned ReliefShift=27, ReliefMask=3u<<ReliefShift;
 constexpr unsigned VoyageFlags=CurrentRules|SeekUsed;
 constexpr unsigned PearlShift=13, DiveShift=15, AmmoShift=17;
 constexpr unsigned LinkCounters=(3u<<PearlShift)|(3u<<DiveShift)|(3u<<AmmoShift);
 // Battle-local only. A boss's first cannon can fire after several turns.
 constexpr unsigned FiredOnce=1u<<25;
-constexpr unsigned MagicMask=FiredOnce|(LinkRules-1)|LinkRules|SeekUsed|BoardUsed|LinkCounters|NavRules|TrialRules|AnchorRules|HeirloomRules|TaskRules|ConvoyRules;
+constexpr unsigned MagicMask=ArtRules|ReliefMask|FiredOnce|(LinkRules-1)|LinkRules|SeekUsed|BoardUsed|LinkCounters|NavRules|TrialRules|AnchorRules|HeirloomRules|TaskRules|ConvoyRules;
 constexpr int SeekBonus=3, AmmoDamage=3, AmmoPierce=2;
 constexpr int boardingCost(int hp){return hp>6?4:3;}
-extern const char* const spells[3];
+// The selected slot is local to one captain. A run snapshots it at departure.
+constexpr int SpellForms=3, ArtPrice=60, RefluxGold=18;
+enum ActiveArt { Broadside, Suppression, ChainFire, Barricade, ShockArmor, Relief, Seize, Crossfire, Reflux };
+constexpr ActiveArt artId(int who,int slot){return ActiveArt(who*SpellForms+slot);}
+constexpr unsigned artBit(int who,int slot) {
+    return unsigned(who)<3 && slot>0 && slot<SpellForms?1u<<(who*(SpellForms-1)+slot-1):0;
+}
+struct ActiveSpell {
+    const char* name;
+    const char* focus;
+    const char* lines[3];
+    // Index zero is a stroke without a cast. Power is damage, shield or steal.
+    int power[4], bonus[4], pierce[4];
+};
+extern const ActiveSpell abilities[3*SpellForms];
+inline const ActiveSpell& ability(int who,int slot) {return abilities[artId(who,slot)];}
 extern const char* const spellTiers[4];
-extern const char* const spellText[3][3];
 enum Signal : int { None, NeedThree, Different, TooFar, Occupied, NeedShot, TooTough, AfterCrab, Full, NeedCoins };
 struct Bio { const char *name, *trait, *desc, *bridge; };
 struct Perk { const char *name,*line1,*line2; Piece color; int tier; };
@@ -210,7 +226,7 @@ struct Report {
     enum Source {
         Shells=ItemCount, Boards, Tools, Coins, Passive, Link, Tune, Tower, CrabCost, Armor,
         SeaAttack, Claws, Unload, Disrupt, Parry, Blocked, Overflow, OldShield,
-        Stolen, Retrieved, FullPurse, Braced, Lured, RepelBite, StrongBlock, Slip, Feint, ClearMist, ThinMist, Breach, Discharge, Intercept, Reinforced, Spell, Pierce, FollowShot, ChargeCap, Spill, Float, Skill, Flood, Wind, Refit, ShellArmor, BraceAnchor, RepelRaid, Banner, Cargo, Sources
+        Stolen, Retrieved, FullPurse, Braced, Lured, RepelBite, StrongBlock, Slip, Feint, ClearMist, ThinMist, Breach, Discharge, Intercept, Reinforced, Spell, Pierce, FollowShot, ChargeCap, Spill, Float, Skill, Flood, Wind, Refit, ShellArmor, BraceAnchor, RepelRaid, Banner, Cargo, Reinforcements, ArtRefund, Sources
     };
     static constexpr int PerPage=6;
     int16_t amount[Metrics][Sources]={};
@@ -219,7 +235,7 @@ struct Report {
         for(const auto& row:amount)for(int v:row)n+=v!=0;
         return n;
     }
-    const char* label(int source,int captain) const;
+    const char* label(int source,int captain,int form=0) const;
 };
 struct Forecast {
     Signal error=None;
@@ -230,7 +246,7 @@ struct Forecast {
     int hull=0, foe=0, coins=0, kinds[4]={};
     int overflow=0, convertedShield=0, newShield=0, coinDelta=0;
     int parried=0, deflected=0, triggers=0, reserve=0, recovered=0, insured=0, rescued=0, pierced=0;
-    int suppressed=0, nextShot=0;
+    int suppressed=0, nextShot=0, salvoCut=0, relief=0, artRefund=0, pincer=0;
     int lead=-1, drained=0;
     unsigned magic=0;
     int charge=0, extra=0, cost=0, refund=0, nextMana=0, stolenAttack=0, piercedArmor=0;
@@ -265,7 +281,7 @@ struct BattleTotals {
 };
 // Extended v9 records. A zero tag means this voyage never collected
 // these counters. Keep a zero distinct from a measured zero in exports.
-constexpr uint8_t AnchorEdition=56, RouteEdition=57, TaskEdition=58, ConvoyEdition=59;
+constexpr uint8_t AnchorEdition=56, RouteEdition=57, TaskEdition=58, ConvoyEdition=59, ArtEdition=60;
 constexpr int RelicCount=PerCaptain*3, FirstHeirloom=7, BindPrice=30, SetReward=6;
 constexpr unsigned RelicMask=(1u<<RelicCount)-1, CaptainMask=(1u<<PerCaptain)-1;
 constexpr unsigned relicBit(int id){return isPersonal(id)?1u<<(id-CommonCount):0u;}
@@ -273,7 +289,7 @@ constexpr int relicPack(int id){return isPersonal(id)?FirstHeirloom+id-CommonCou
 constexpr int packRelic(int pack) {
     return pack>=FirstHeirloom && pack<FirstHeirloom+RelicCount?CommonCount+pack-FirstHeirloom:-1;
 }
-constexpr const char* editionName(int edition){return edition==ConvoyEdition?"0.5.9":edition==TaskEdition?"0.5.8":edition==RouteEdition?"0.5.7":edition==AnchorEdition?"0.5.6":"0.5.5";}
+constexpr const char* editionName(int edition){return edition==ArtEdition?"0.6.0":edition==ConvoyEdition?"0.5.9":edition==TaskEdition?"0.5.8":edition==RouteEdition?"0.5.7":edition==AnchorEdition?"0.5.6":"0.5.5";}
 struct VoyageDetails {
     uint16_t cells=0,crabs=0;
     uint8_t edition=0,anchors=0,secured=0,surges=0,calmed=0;
@@ -345,6 +361,7 @@ struct VoyageRecord {
     VoyageDetails detail{};
     BossLog bosses{};
     TaskLog tasks{};
+    uint32_t form=0;
     int victories() const {return elites[0]+elites[1]+elites[2];}
     const char* provision() const {
         return pack<=RepairKit?provisions[pack]:pack<FirstHeirloom?challenges[pack-4].refit:
@@ -386,6 +403,16 @@ struct Meta {
     // Three seas for each assignment, for each captain.
     unsigned honors=0;
     CareerStats past{};
+    uint8_t trained=0, forms[3]={};
+    bool hasArts() const;
+    bool knowsArt(int who,int slot) const {
+        return unsigned(who)<3 && (!slot || (trained&artBit(who,slot)));
+    }
+    bool canTrain(int who,int slot) const {
+        return artBit(who,slot) && mastery[who]==2 && !knowsArt(who,slot) && light>=ArtPrice;
+    }
+    bool train(int who,int slot);
+    bool equip(int who,int slot);
     CareerStats career() const;
     bool keepsCareer() const;
     bool validCareer() const;
@@ -406,7 +433,7 @@ struct Meta {
     bool needsFolio() const;
     int recorded() const;
     bool extendedJournal() const;
-    bool hasLogbook() const {return log[0].seed || hasTrials() || registered() || honors;}
+    bool hasLogbook() const {return log[0].seed || hasTrials() || registered() || honors || trained;}
     bool hasTrials() const {return seals[0] || seals[1] || seals[2] || grand || plans || refits;}
     bool canRefit(int index) const;
     bool refit(int index);
@@ -469,6 +496,12 @@ struct Run {
     BossLog bosses{};
     TaskLog tasks{};
     uint32_t taskWitness=0; // Qualifying stroke in the current fight only.
+    int form=0;
+    bool artRules() const {return magic&ArtRules;}
+    ActiveArt art() const {return artId(captain,form);}
+    const ActiveSpell& spell() const {return abilities[art()];}
+    int reliefTier() const {return (magic&ReliefMask)>>ReliefShift;}
+    int delayedShield() const {return abilities[Relief].bonus[reliefTier()];}
     bool convoyRules() const {return magic&ConvoyRules;}
     bool taskRules() const {return magic&TaskRules;}
     int task() const {return tasks.id(sector());}
@@ -561,10 +594,13 @@ struct Run {
     bool fleetDrop(int cost,int item) const {
         return (has(Ledger) && fleetBonus()>fleetAt(gold-cost)) || (item==Ledger && !fleetAt(gold-cost));
     }
+    bool losesReflux(int cost) const {
+        return art()==Reflux && gold>=RefluxGold && gold-cost<RefluxGold;
+    }
     bool warnsPayment(int cost,int item=-1) const {
         if(!manaRules() || cost<=0 || gold<cost)return false;
         const int left=gold-cost;
-        return insuranceDrop(cost,item) || fleetDrop(cost,item)
+        return losesReflux(cost) || insuranceDrop(cost,item) || fleetDrop(cost,item)
             || (has(Treasury) && treasuryAt(gold)>treasuryAt(left)) || (item==Treasury && !treasuryAt(left))
             || (has(Purser) && purserMana(gold)>purserMana(left));
     }

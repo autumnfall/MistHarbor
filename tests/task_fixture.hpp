@@ -50,6 +50,17 @@ inline Game cashPier(bool paid=false) {
     assert(check(g));
     return g;
 }
+// A single purchase can cross the active threshold and four passive ones.
+inline Game artPier(int form,int gold,bool stack=false) {
+    Game g;auto& m=g.meta;auto& r=g.run;
+    m.mastery[Corsair]=2;m.light=ArtPrice;
+    if(form)assert(m.train(Corsair,form));
+    r.begin(312,Corsair,m,Calm);r.day=Leg-1;r.arrive();r.gold=gold;
+    r.offers[0]=Keg;r.offers[1]=Medic;r.offers[2]=Anchor;
+    if(stack){r.add(Insurance);r.add(Ledger);r.add(Treasury);r.add(Purser);}
+    assert(check(g));
+    return g;
+}
 inline void taskEncounter(Game& g,bool gate=false) {
     auto& r=g.run;
     assert(r.stage==Chart);

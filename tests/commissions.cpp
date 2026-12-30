@@ -18,11 +18,11 @@ Game load(const char* path,int version) {
     assert(encode(game,seen,SaveSize) && !std::memcmp(data,seen,SaveSize));
     return game;
 }
-Game reload(const Game& g,int version=12) {
+Game reload(const Game& g,int version=13) {
     unsigned char data[SaveSize],checkData[SaveSize];
     Game b;
     assert(check(g) && encode(g,data,sizeof data) && data[4]==version);
-    if(version==11)assert(data[8]+256*data[9]==2024);
+    if(version==11 || version==13)assert(data[8]+256*data[9]==2024);
     if(version==12)assert(data[8]+256*data[9]==2015);
     assert(decode(b,data,sizeof data) && !std::memcmp(&b,&g,sizeof g));
     assert(encode(b,checkData,sizeof checkData) && !std::memcmp(data,checkData,sizeof data));
@@ -58,8 +58,8 @@ void compatibility() {
     history.run.begin(224,Gunner,history.meta,Calm);
     assert(history.run.enlist(history.meta,SwiftTask,false));
     reload(history);
-    assert(history.entry(0).detail.edition==ConvoyEdition && history.entry(1).detail.edition==RouteEdition);
-    std::puts("PASS v10 exact files, claim options, both night responses and v12 mixed journal");
+    assert(history.entry(0).detail.edition==ArtEdition && history.entry(1).detail.edition==RouteEdition);
+    std::puts("PASS v10 exact files, claim options, both night responses and v13 mixed journal");
 }
 void career() {
     for(auto name:{"ambush","held","spent","flag","powder","debit","commission","logbook"}) {
@@ -133,7 +133,7 @@ void career() {
         assert(encode(g,b,SaveSize));
         b[pos]=pos==233?240:255;
         uint32_t hash=2166136261u;
-        for(int i=0;i<2015;++i)hash=(hash^b[16+i])*16777619u;
+        for(int i=0;i<2024;++i)hash=(hash^b[16+i])*16777619u;
         std::memcpy(b+12,&hash,4);
         auto copy=g;
         assert(!decode(copy,b,SaveSize) && !std::memcmp(&copy,&g,sizeof g));
@@ -142,7 +142,7 @@ void career() {
     m.past.cells[2][2].retired=CareerLimit-LogLimit;
     g=reload(g);g.run.finish(m,false);g=reload(g);
     assert(m.career().total()==CareerLimit);
-    std::puts("PASS v11 exact recovery, v12 nine career cells, archived outcomes, single settlement, packed chart and counter bounds");
+    std::puts("PASS v11 exact recovery, v13 nine career cells, archived outcomes, single settlement, packed chart and counter bounds");
 }
 void sign() {
     int number=0;
@@ -441,7 +441,7 @@ void damaged() {
         unsigned char wire[SaveSize];
         std::memcpy(wire,bytes,sizeof wire);wire[16+offset-90]=255;
         uint32_t tag=2166136261u;
-        for(int j=0;j<2015;++j)tag=(tag^wire[16+j])*16777619u;
+        for(int j=0;j<2024;++j)tag=(tag^wire[16+j])*16777619u;
         std::memcpy(wire+12,&tag,4);
         assert(!decode(copy,wire,sizeof wire) && !std::memcmp(&copy,&g,sizeof copy));
     }
@@ -452,7 +452,7 @@ void damaged() {
         reload(g);
     }
     assert(g.meta.recorded()==16 && g.entry(15).tasks.id(0)==2);
-    std::puts("PASS v12 invalid tasks, rings, fees, stamps and compact checkpoint extension");
+    std::puts("PASS v13 invalid tasks, rings, fees, stamps and compact checkpoint extension");
 }
 void cargo() {
     for(int pick=0;pick<3;++pick) {
@@ -530,7 +530,7 @@ void receipts() {
         g=reload(g);
         assert(g.entry(0).tasks.firstPrize()==slot+1);
         g.run.finish(g.meta,false);
-        reload(g);table(g,75);
+        reload(g);table(g,76);
         assert(std::strstr(csv,slot==0?"\"3 金币\"":slot==1?"\"火药\"":"\"盾板\""));
         assert(g.entry(0).tasks.firstPrize()==slot+1 && !g.entry(1).tasks.firstPrize());
     }
@@ -544,19 +544,20 @@ void receipts() {
         assert(r.tasks.coverageDrops()==lo(7,i+1) && r.tasks.fleetDrops()==lo(7,i+1));
     }
     r.stage=Camp;
-    r.finish(g.meta,false);reload(g);table(g,75);
-    assert(std::strstr(csv,"\"0.5.9\"") && std::strstr(csv,",7,7,0,\"未接取\",0,0,0,0"));
+    r.finish(g.meta,false);reload(g);table(g,76);
+    assert(std::strstr(csv,"\"0.6.0\"") && std::strstr(csv,",7,7,0,\"未接取\",0,0,0,0"));
     auto bad=g;bad.meta.log[0].totals.paid=20;assert(!check(bad));
     bad=g;bad.meta.log[0].unique^=relicBit(Ledger);assert(!check(bad));
     bad=g;bad.meta.log[0].tasks.notePrize(0);assert(!check(bad));
     auto paid=readyTask(ShellTask,Warden,1,High,true);
     taskEncounter(paid,true);winTask(paid,false);
-    table(paid,75);
-    assert(std::strstr(csv,"18,\"未接取\",0,0,0,0,\"破甲\",3,1,1,1,,,,,\r\n"));
+    table(paid,76);
+    assert(std::strstr(csv,"18,\"未接取\",0,0,0,0,\"破甲\",3,1,1,1,,,,,,\"紧急布防\"\r\n"));
     table(load("tests/fixtures/v8-logbook.bin",8),38);
     table(load("tests/fixtures/v9-logbook.bin",9),48);
     table(load("tests/fixtures/v10-logbook.bin",10),56);
-    std::puts("PASS first prizes, dual payment thresholds, bounded counts and exact 38/48/56/75-column journals");
+    table(load("tests/fixtures/v12-career.bin",12),75);
+    std::puts("PASS first prizes, dual payment thresholds, bounded counts and exact 38/48/56/75/76-column journals");
 }
 void controls() {
     int n=0;

@@ -7,13 +7,18 @@
 using namespace mh;
 
 int main(int argc,char** argv) {
+    if(argc==2 && !std::strcmp(argv[1],"--arts")) {
+        for(int i=0;i<3;++i)for(int slot=0;slot<SpellForms;++slot)
+            std::printf("%d\t%d\t%s\n",i,slot,ability(i,slot).name);
+        return 0;
+    }
     if(argc==2 && !std::strcmp(argv[1],"--night")) {
         // CSV-only reports must also work without WebAssembly. Use the live
         // encounter rules to emit the historical lookup at build time.
         std::printf("%d\t%d\t%d\n",GatePowder,GateShield,Carapace);
-        for(int version=57;version<=59;++version)for(int tide=High;tide<=BlackTide;++tide) {
+        for(int version=57;version<=ArtEdition;++version)for(int tide=High;tide<=BlackTide;++tide) {
             Run r{};
-            r.magic=version==57?HeirloomProfile:version==58?TaskProfile:CurrentRules;
+            r.magic=version==57?HeirloomProfile:version==58?TaskProfile:version==59?ConvoyProfile:CurrentRules;
             r.enemy=10;r.day=Stops-1;r.round=1;r.hard=tide;
             for(int n=0;n<=5;++n) {
                 if(n)r.route[2*Leg+n-1][0]=Elite;
@@ -41,7 +46,7 @@ int main(int argc,char** argv) {
     Game g;
     auto& m=g.meta;
     auto& r=g.run;
-    m.light=500;
+    m.light=500+6*ArtPrice;
     m.wins=m.voyages=2;
     m.flags=9;
     for(int j=0;j<Buildings;++j)for(int i=0;i<2;++i)assert(m.buy(j));
@@ -49,10 +54,13 @@ int main(int argc,char** argv) {
         int id=classId(i,i);
         m.marks[id]=syllabus[id].marks;
         assert(m.study(id));
+        for(int slot=1;slot<SpellForms;++slot)assert(m.train(i,slot));
     }
     for(int j=0;j<=LogLimit;++j){
         int tide=j==6?Calm:j%3;
         int captain=(j/3+j)%3;
+        const int slot=j/3%SpellForms;
+        if(m.forms[captain]!=slot)assert(m.equip(captain,slot));
         r.begin(31459u*(7+j),captain,m,tide,1+(j*2)%3,CurrentRules,j>2?trialBit(j%3):0);
         int step=0;
         while(r.stage!=End) {

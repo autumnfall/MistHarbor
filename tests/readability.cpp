@@ -304,6 +304,63 @@ void folioViews(int height) {
         }
     }
 }
+void artViews(int height) {
+    for(int stack=0;stack<2;++stack) {
+        App a;a.resize(height);
+        a.game=artPier(2,RefluxGold,stack);const auto& r=a.game.run;
+        assert(a.act(Op::Start) && a.act(Op::Buy,0) && a.page==Page::PayConfirm);
+        assert(!stack || r.losesCoverage(r.price(0)));
+        draw(a);
+    }
+    for(int who=0;who<3;++who)for(int slot=0;slot<SpellForms;++slot) {
+        App a;a.resize(height);
+        auto& m=a.game.meta;
+        m.station=2;m.light=999999;
+        assert(a.act(Op::Start) && a.act(Op::Choose,who) && a.act(Op::Academy));
+        a.key(Key::X);assert(a.page==Page::Arts && a.act(Op::ArtCard,slot));draw(a);
+        m.mastery[who]=2;m.light=1;draw(a);
+        m.light=999999;draw(a);
+        auto b=a;
+        assert(b.act(Op::TryArt));draw(b);
+        assert(b.act(Op::Cast));draw(b);
+        auto& r=b.drill.run;
+        if(r.art()==ShockArmor || r.art()==Reflux) {
+            auto near=b;
+            auto& t=near.drill.run;
+            t.mana=3;t.gold=RefluxGold-1;
+            for(int i:{0,1,2,3,4})assert(t.push(near.path,i)==None);
+            auto f=t.preview(near.path);
+            assert(f.cost==3 && !f.artRefund);
+            if(t.art()==ShockArmor)assert(f.blocked==BraceThreshold-1);
+            draw(near);
+        }
+        for(int i:{0,1,2,3,4,5,11,17}) {
+            assert(r.push(b.path,i)==None);draw(b);
+        }
+        b.suggested=true;draw(b);assert(b.act(Op::Fire));show(b);
+        if(b.fighting()) {
+            assert(b.act(Op::Menu));draw(b);
+            assert(b.act(Op::Guide));
+            for(int j=5;j<=8;++j){b.sheet=j;draw(b);}
+            b.key(Key::B);
+            assert(b.act(Op::Ship));draw(b);
+        }
+        if(slot) {
+            assert(a.act(Op::SetArt));draw(a);
+            assert(a.act(Op::TrainArt));draw(a);show(a);
+        }
+        assert(a.act(Op::Back) && a.act(Op::Back));draw(a);
+        assert(a.act(Op::Depart));draw(a);
+        assert(a.act(Op::Pack,FreshDeck));
+        auto& ship=a.game.run;
+        ship.enter(0);
+        assert(ship.stage==Fight && ship.form==slot);
+        ship.mana=9;ship.gold=9999;
+        assert(a.act(Op::Cast));draw(a);
+        ship.finish(m,false);
+        a.page=Page::Logbook;a.sheet=0;draw(a);
+    }
+}
 void academyViews(int height) {
     for(int who=0;who<3;++who)for(int style=0;style<=Courses;++style) {
         App a;
@@ -731,7 +788,7 @@ void checkText(Canvas c,int x,int y,const char* text,int scale) {
 }
 }
 int main() {
-    for(int h:{0,592,620,640,720,840})stacked(h);
+    for(int h:{0,592,620,640,720,840}){stacked(h);artViews(h);}
     for(int h:{0,592,720,840})for(int seed:{3,5,6,10,11,17,20,51,75})run(h,seed);
     if(!issues.empty()){std::fprintf(stderr,"%zu distinct text layout issues\n",issues.size());return 1;}
     std::printf("PASS %d game screens, %d text labels within bounds and nonoverlapping\n",pictures,strings);

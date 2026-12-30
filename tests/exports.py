@@ -9,11 +9,46 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("out", nargs="?", default="exports")
-parser.add_argument("--web-only", action="store_true", help="check the three HTML files without requiring native packages")
-parser.add_argument("--no-android", action="store_true", help="validate the web and 3DS release only")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--3ds-only", dest="only_3ds", action="store_true", help="check CIA, 3DSX and SD archive alone")
+mode.add_argument("--web-only", action="store_true", help="check the three HTML files without requiring native packages")
+mode.add_argument("--no-android", action="store_true", help="validate the web and 3DS release only")
 args = parser.parse_args()
 out = root / args.out
 build = root / "build"
+version = re.search(r'Release\[\]="([0-9.]+)"', (root / "src/app.hpp").read_text(encoding="utf-8"))[1]
+manifest = (root / "platform/android/AndroidManifest.xml").read_text(encoding="utf-8")
+assert f'android:versionName="{version}"' in manifest
+if re.fullmatch(r'\d+\.\d+\.\d+', out.name):
+    assert out.name == version
+build_number = int(re.search(r'android:versionCode="(\d+)"', manifest)[1])
+recipe = (root / "platform/3ds/build.mk").read_text(encoding="utf-8")
+settings = (root / "platform/3ds/harbor.rsf").read_text(encoding="utf-8")
+major, minor, micro = map(int, version.split("."))
+assert major < 64 and minor < 64 and micro < 16
+packed = (major << 10) | (minor << 4) | micro
+assert int(re.search(r'-ver (\d+)', recipe)[1]) == packed
+assert int(re.search(r'RemasterVersion: (\d+)', settings)[1]) == build_number - 1
+print("PASS title, Android, CIA build settings agree on", version, build_number)
+
+
+def verify_3ds():
+    assert (out / "MistHarbor.3dsx").read_bytes()[:4] == b"3DSX"
+    with zipfile.ZipFile(out / "MistHarbor-3DS.zip") as sd:
+        rom = "3ds/MistHarbor/MistHarbor.3dsx"
+        assert sd.namelist() == [rom] and sd.read(rom) == (out / "MistHarbor.3dsx").read_bytes()
+    info = subprocess.check_output(["ctrtool", str(out / "MistHarbor.cia")], text=True)
+    assert "000400000d674200" in info.lower() and "CTR-P-MHBG" in info
+    for field in ("TicketVersion", "TitleVersion"):
+        assert re.search(rf'{field}:\s+{re.escape(version)}\s+\({packed}\)', info), (
+            f"{field} mismatch, expected {version} ({packed}). See tools/prepare_makerom.py")
+    print("PASS SD archive with only the 3DSX, CIA identifier, product code and versions", version, packed)
+
+
+if args.only_3ds:
+    verify_3ds()
+    raise SystemExit(0)
+
 web = (out / "MistHarbor.html").read_text(encoding="utf-8")
 payload = re.search("const payload='([A-Za-z0-9/=+]+)'", web)[1]
 assert base64.b64decode(payload, validate=True) == (build / "game.wasm").read_bytes()
@@ -29,20 +64,7 @@ for data in images:
 assert review.count('data-answer="') == 4
 assert "localStorage" not in review and "../assets/" not in review
 assert 'href="MistHarbor.html"' in review and "../exports/" not in review
-version = re.search(r'Release\[\]="([0-9.]+)"', (root / "src/app.hpp").read_text(encoding="utf-8"))[1]
-manifest = (root / "platform/android/AndroidManifest.xml").read_text(encoding="utf-8")
-assert f'android:versionName="{version}"' in manifest and version in review
-if re.fullmatch(r'\d+\.\d+\.\d+', out.name):
-    assert out.name == version
-build_number = int(re.search(r'android:versionCode="(\d+)"', manifest)[1])
-recipe = (root / "platform/3ds/build.mk").read_text(encoding="utf-8")
-settings = (root / "platform/3ds/harbor.rsf").read_text(encoding="utf-8")
-major, minor, micro = map(int, version.split("."))
-assert major < 64 and minor < 64 and micro < 16
-packed = (major << 10) | (minor << 4) | micro
-assert int(re.search(r'-ver (\d+)', recipe)[1]) == packed
-assert int(re.search(r'RemasterVersion: (\d+)', settings)[1]) == build_number - 1
-print("PASS title, Android, CIA build settings and manual agree on", version, build_number)
+assert version in review
 print("PASS embedded WebAssembly and font notices, self-contained discussion page")
 
 reader = (out / "MistHarbor-Logbook.html").read_text(encoding="utf-8")
@@ -77,13 +99,4 @@ if not args.no_android:
         assert apk.read("classes.dex") == (build / "android/dex/classes.dex").read_bytes()
     print("PASS APK classes, all three native libraries, entries and exact license contents")
 
-assert (out / "MistHarbor.3dsx").read_bytes()[:4] == b"3DSX"
-with zipfile.ZipFile(out / "MistHarbor-3DS.zip") as sd:
-    rom = "3ds/MistHarbor/MistHarbor.3dsx"
-    assert sd.namelist() == [rom] and sd.read(rom) == (out / "MistHarbor.3dsx").read_bytes()
-info = subprocess.check_output(["ctrtool", str(out / "MistHarbor.cia")], text=True)
-assert "000400000d674200" in info.lower() and "CTR-P-MHBG" in info
-for field in ("TicketVersion", "TitleVersion"):
-    assert re.search(rf'{field}:\s+{re.escape(version)}\s+\({packed}\)', info), (
-        f"{field} mismatch, expected {version} ({packed}). See tools/prepare_makerom.py")
-print("PASS SD archive with only the 3DSX, CIA identifier, product code and versions", version, packed)
+verify_3ds()

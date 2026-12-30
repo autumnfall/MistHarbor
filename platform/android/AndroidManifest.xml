@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="studio.mistharbor.game"
-    android:versionCode="34" android:versionName="0.5.9">
+    android:versionCode="35" android:versionName="0.6.0">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application android:label="雾港猎团" android:icon="@drawable/harbor"

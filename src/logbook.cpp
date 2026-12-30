@@ -9,7 +9,7 @@ bool VoyageDetails::valid(int turns,int longest) const {
     if(!edition)return !cells && !crabs && !anchors && !secured && !surges && !calmed &&
                        !incoming && !blocked && !buoy;
     if(unsigned(turns)>1000000 || unsigned(longest)>Cells)return false;
-    return (edition==ConvoyEdition || edition==TaskEdition || edition==RouteEdition || edition==AnchorEdition) && secured<=anchors && calmed<=surges && anchors+surges<=turns &&
+    return (edition==ArtEdition || edition==ConvoyEdition || edition==TaskEdition || edition==RouteEdition || edition==AnchorEdition) && secured<=anchors && calmed<=surges && anchors+surges<=turns &&
         blocked+buoy<=incoming && (turns || !incoming) && crabs<=turns*2 &&
         cells>=lo(65535,turns*3) && cells>=longest && cells<=turns*longest;
 }
@@ -40,8 +40,13 @@ CareerStats Meta::career() const {
     for(const auto& row:log)result.add(row);
     return result;
 }
+bool Meta::hasArts() const {
+    if(trained)return true;
+    for(const auto& row:log)if(row.detail.edition>=ArtEdition)return true;
+    return false;
+}
 bool Meta::keepsCareer() const {
-    if(past.total())return true;
+    if(trained || past.total())return true;
     for(const auto& row:log)if(row.detail.edition>=ConvoyEdition)return true;
     return false;
 }
@@ -58,12 +63,12 @@ bool Meta::validCareer() const {
     return victories<=wins && results.total()-victories<=voyages-wins;
 }
 bool Meta::needsFolio() const {
-    if(registered() || honors || past.total())return true;
+    if(trained || registered() || honors || past.total())return true;
     for(const auto& row:log)if(row.detail.edition>=RouteEdition)return true;
     return false;
 }
 bool Meta::extendedJournal() const {
-    if(registered() || honors || past.total())return true;
+    if(trained || registered() || honors || past.total())return true;
     for(int i=0;i<LogLimit;++i)
         if(log[i].detail.edition || (i>=OldLogLimit && log[i].seed))return true;
     return false;
@@ -75,7 +80,7 @@ bool VoyageRecord::valid() const {
         return true;
     }
     if(!detail.valid(turns,longest) || !bosses.valid(detail.edition,tide,stop,turns,detail.anchors+detail.surges) || !outcome || outcome>Retreated || captain>2 || tide>=TideCount ||
-       course>Courses || orders>TrialMask || !stop || stop>Stops ||
+       form>=SpellForms || (form && detail.edition<ArtEdition) || course>Courses || orders>TrialMask || !stop || stop>Stops ||
        hull>capacity || capacity<32 || capacity>47 || longest>Cells ||
        ((outcome==Sunk)!=(!hull)) || port>2*Buildings || wins>Stops ||
        totals.perfect>wins || (foe!=255 && foe>=FoeCount))return false;
@@ -143,6 +148,7 @@ VoyageRecord Run::record(Outcome result) const {
     row.detail=detail;
     row.bosses=bosses;
     row.tasks=tasks;
+    row.form=form;
     row.gold=uint16_t(gold);
     row.turns=uint16_t(lo(65535,turns));
     // Count cleared elites only. The route selected before a retreat on the
@@ -221,6 +227,7 @@ int Game::csv(char* data,int capacity) const {
     const bool journal=run.anchorRules() || meta.extendedJournal();
     const bool approach=run.heirloomRules() || meta.needsFolio();
     const bool orders=run.taskRules() || meta.hasOrders();
+    const bool arts=run.artRules() || meta.hasArts();
     Csv csv{data,capacity};
     csv.raw("\xef\xbb\xbf");
     csv.raw("记录类型,种子,状态,海况,船长,站点,当前或末战对手,开局港口总等级,补给,补给累计数值,战术,战术触发战数,"
@@ -233,6 +240,7 @@ int Game::csv(char* data,int capacity) const {
         "一海委托,一海达标胜场,一海升旗,一海交付,一海新印,"
         "二海委托,二海达标胜场,二海升旗,二海交付,二海新印,"
         "三海委托,三海达标胜场,三海升旗,三海交付,三海新印");
+    if(arts)csv.raw(",主动技能");
     csv.end();
     for(int j=0;j<entries();++j) {
         const auto r=entry(j);
@@ -293,6 +301,10 @@ int Game::csv(char* data,int capacity) const {
                 csv.field(tasks.done(i),reached);
                 csv.field(tasks.fresh(i),reached);
             }
+        }
+        if(arts) {
+            if(full && r.detail.edition>=ArtEdition)csv.string(ability(r.captain,r.form).name);
+            else csv.begin();
         }
         csv.end();
     }
